@@ -225,7 +225,7 @@ class DstPointListViewModelTest {
         name = "Бетоновоз $id",
         zoneNumber = zone,
         isFull = true,
-        statuses = status,
+        statuses = setOf(status),
         loadId = 9_000L + id,
         dstZone = zone,
         loadDate = arrivalDate,

@@ -3,6 +3,7 @@ package com.example.myapplication.presentation.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.domain.event.AuthEventBus
+import com.example.domain.exception.AppException
 import com.example.domain.exception.NetworkConnectionException
 import com.example.domain.exception.SessionExpiredDomainException
 import com.example.domain.model.Bucket
@@ -15,9 +16,8 @@ import com.example.domain.util.CustomResult
 import com.example.domain.util.SmartPoller
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -56,17 +56,43 @@ sealed class LoadCardUiState {
 }
 
 /**
+ * Одноразовые события экрана бетоновозных телег.
+ *
+ * Доставляются через [kotlinx.coroutines.channels.Channel], чтобы результат
+ * команды (Snackbar) показывался ровно один раз и не воспроизводился
+ * при рекомпозиции или переподписке (в отличие от StateFlow).
+ * Паттерн повторяет [DstPointListEvent].
+ */
+sealed interface BucketEvent {
+
+    /**
+     * Показывает Snackbar с результатом команды управления разгрузкой.
+     *
+     * @property message Текст сообщения для пользователя.
+     * @property isError true — команда не отправлена (ошибка сети/сервера),
+     *   false — команда успешно отправлена.
+     */
+    data class ShowMessage(val message: String, val isError: Boolean = false) : BucketEvent
+}
+
+/**
  * ViewModel экрана со списком бетоновозных телег.
  *
  * Механику периодического опроса (интервалы, backoff, фатальные ошибки, дедупликация)
  * инкапсулирует [SmartPoller]; на ViewModel остаётся только маппинг результатов
  * в [BucketUiState] и реакция на события аутентификации.
  *
- * Дополнительно управляет карточкой заявки ([LoadCardUiState]), открываемой
- * по клику на номер заявки в раскрытой карточке телеги.
+ * Дополнительно управляет:
+ * - карточкой заявки ([LoadCardUiState]), открываемой по клику на номер заявки;
+ * - командами начала/завершения разгрузки ([openBucket], [closeBucket]):
+ *   результат доставляется одноразовым событием [BucketEvent.ShowMessage] (Snackbar),
+ *   повторные нажатия по той же телеге блокируются до завершения команды
+ *   ([actionsInProgress]).
  *
  * @param getBucketListUseCase Use-case получения списка телег.
  * @param getLoadByIdUseCase Use-case получения заявки по коду для карточки.
+ * @param openBucketUseCase Use-case команды начала разгрузки.
+ * @param closeBucketUseCase Use-case команды завершения разгрузки.
  * @param authEventBus Шина событий для отслеживания выхода из системы.
  */
 @HiltViewModel
@@ -84,6 +110,21 @@ class BucketViewModel @Inject constructor(
     private val _loadCardState = MutableStateFlow<LoadCardUiState>(LoadCardUiState.Hidden)
     val loadCardState: StateFlow<LoadCardUiState> = _loadCardState.asStateFlow()
 
+    private val _actionsInProgress = MutableStateFlow<Set<Int>>(emptySet())
+
+    /**
+     * Коды телег, для которых сейчас выполняется команда разгрузки.
+     *
+     * UI блокирует иконки управления у этих телег, чтобы двойной тап
+     * не отправил команду повторно.
+     */
+    val actionsInProgress: StateFlow<Set<Int>> = _actionsInProgress.asStateFlow()
+
+    private val _events = Channel<BucketEvent>(Channel.BUFFERED)
+
+    /** Поток одноразовых событий для UI (Snackbar с результатом команды). */
+    val events: Flow<BucketEvent> = _events.receiveAsFlow()
+
     /** Джоб загрузки карточки: отменяется при закрытии и повторном открытии. */
     private var loadCardJob: Job? = null
 
@@ -96,6 +137,8 @@ class BucketViewModel @Inject constructor(
         viewModelScope.launch {
             authEventBus.logoutEvents.collect {
                 bucketPoller.stop()
+                closeLoadCard()
+                _actionsInProgress.value = emptySet()
                 _uiState.value = BucketUiState.Loading
             }
         }
@@ -151,12 +194,10 @@ class BucketViewModel @Inject constructor(
                         return@launch
                     }
                     Timber.w(result.exception, "Ошибка загрузки заявки №$loadId")
-                    val message = if (result.exception is NetworkConnectionException) {
-                        "Нет соединения с интернетом"
-                    } else {
-                        result.exception.message ?: "Неизвестная ошибка"
-                    }
-                    _loadCardState.value = LoadCardUiState.Error(loadId, message)
+                    _loadCardState.value = LoadCardUiState.Error(
+                        loadId = loadId,
+                        message = result.exception.toUserMessage()
+                    )
                 }
             }
         }
@@ -171,6 +212,90 @@ class BucketViewModel @Inject constructor(
         _loadCardState.value = LoadCardUiState.Hidden
     }
 
+    /**
+     * Отправляет команду начала разгрузки бетоновозной телеги.
+     *
+     * Повторный вызов для той же телеги, пока команда выполняется, игнорируется.
+     * Результат (успех или ошибка) доставляется событием [BucketEvent.ShowMessage],
+     * после успеха список тихо обновляется.
+     *
+     * @param bucketId Код бетоновозной телеги.
+     */
+    fun openBucket(bucketId: Int) {
+        sendBucketCommand(
+            bucketId = bucketId,
+            actionLabel = "начала разгрузки",
+            command = openBucketUseCase::invoke
+        )
+    }
+
+    /**
+     * Отправляет команду завершения разгрузки бетоновозной телеги.
+     *
+     * Повторный вызов для той же телеги, пока команда выполняется, игнорируется.
+     * Результат (успех или ошибка) доставляется событием [BucketEvent.ShowMessage],
+     * после успеха список тихо обновляется.
+     *
+     * @param bucketId Код бетоновозной телеги.
+     */
+    fun closeBucket(bucketId: Int) {
+        sendBucketCommand(
+            bucketId = bucketId,
+            actionLabel = "завершения разгрузки",
+            command = closeBucketUseCase::invoke
+        )
+    }
+
+    /**
+     * Общий сценарий команды управления разгрузкой (начать/завершить).
+     *
+     * Защита от повторных нажатий: пока команда для телеги выполняется,
+     * её код присутствует в [actionsInProgress], а новые вызовы игнорируются.
+     * По завершении (включая отмену) код удаляется из набора.
+     *
+     * @param bucketId Код бетоновозной телеги.
+     * @param actionLabel Человекочитаемое название команды для текста Snackbar.
+     * @param command Suspend-вызов use-case команды.
+     */
+    private fun sendBucketCommand(
+        bucketId: Int,
+        actionLabel: String,
+        command: suspend (Int) -> CustomResult<Unit>
+    ) {
+        if (bucketId in _actionsInProgress.value) return
+        _actionsInProgress.value += bucketId
+        viewModelScope.launch {
+            try {
+                when (val result = command(bucketId)) {
+                    is CustomResult.Success -> {
+                        Timber.d("Команда $actionLabel телеги $bucketId успешно отправлена")
+                        _events.trySend(
+                            BucketEvent.ShowMessage(
+                                message = "«${resolveBucketName(bucketId)}»: команда $actionLabel отправлена"
+                            )
+                        )
+                        // Тихое обновление списка: без сброса в Loading
+                        handleResult(getBucketListUseCase())
+                    }
+                    is CustomResult.Error -> {
+                        if (result.exception is SessionExpiredDomainException) {
+                            // TokenInterceptor уже увёл на логин — сообщение не показываем
+                            return@launch
+                        }
+                        Timber.w(result.exception, "Ошибка отправки команды $actionLabel телеги $bucketId")
+                        _events.trySend(
+                            BucketEvent.ShowMessage(
+                                message = "«${resolveBucketName(bucketId)}»: ${result.exception.toUserMessage()}",
+                                isError = true
+                            )
+                        )
+                    }
+                }
+            } finally {
+                _actionsInProgress.value -= bucketId
+            }
+        }
+    }
 
     /**
      * Маппит очередной результат опроса в состояние UI.
@@ -195,59 +320,36 @@ class BucketViewModel @Inject constructor(
                 }
                 Timber.w(result.exception, "Ошибка обновления списка телег")
                 if (_uiState.value !is BucketUiState.Success) {
-                    val message = if (result.exception is NetworkConnectionException) {
-                        "Нет соединения с интернетом"
-                    } else {
-                        result.exception.message ?: "Неизвестная ошибка"
-                    }
-                    _uiState.value = BucketUiState.Error(message)
+                    _uiState.value = BucketUiState.Error(
+                        message = result.exception.toUserMessage(),
+                        isNetworkError = result.exception is NetworkConnectionException
+                    )
                 }
             }
         }
     }
 
     /**
-     * Отправляет команду начала разгрузки бетоновозной телеги и обновляет список.
+     * Возвращает наименование телеги для текста Snackbar.
+     *
+     * Если список ещё не загружен или телега не найдена, использует фолбэк с кодом.
      *
      * @param bucketId Код бетоновозной телеги.
+     * @return Наименование телеги либо «Телега №N».
      */
-    fun openBucket(bucketId: Int) {
-        viewModelScope.launch {
-            when (val result = openBucketUseCase(bucketId)) {
-                is CustomResult.Success -> {
-                    Timber.d("Команда начала разгрузки телеги $bucketId успешно отправлена")
-                    handleResult(getBucketListUseCase())
-                }
-                is CustomResult.Error -> {
-                    if (result.exception is SessionExpiredDomainException) {
-                        return@launch
-                    }
-                    Timber.w(result.exception, "Ошибка отправки команды начала разгрузки телеги $bucketId")
-                    // Здесь можно обновить UI-стейт для показа снэкбара с ошибкой
-                }
-            }
-        }
-    }
+    private fun resolveBucketName(bucketId: Int): String =
+        (_uiState.value as? BucketUiState.Success)
+            ?.bucketList?.firstOrNull { it.id == bucketId }?.name
+            ?: "Телега №$bucketId"
 
     /**
-     * Отправляет команду завершения разгрузки бетоновозной телеги и обновляет список.
+     * Маппит исключение в человекочитаемое сообщение для пользователя.
+     * Единая точка форматирования ошибок экрана (список, карточка, команды).
      *
-     * @param bucketId Код бетоновозной телеги.
+     * @return Текст ошибки для UI.
      */
-    fun closeBucket(bucketId: Int) {
-        viewModelScope.launch {
-            when (val result = closeBucketUseCase(bucketId)) {
-                is CustomResult.Success -> {
-                    Timber.d("Команда завершения разгрузки телеги $bucketId успешно отправлена")
-                    handleResult(getBucketListUseCase())
-                }
-                is CustomResult.Error -> {
-                    if (result.exception is SessionExpiredDomainException) {
-                        return@launch
-                    }
-                    Timber.w(result.exception, "Ошибка отправки команды завершения разгрузки телеги $bucketId")
-                }
-            }
-        }
+    private fun AppException.toUserMessage(): String = when (this) {
+        is NetworkConnectionException -> "Нет соединения с интернетом"
+        else -> message ?: "Неизвестная ошибка"
     }
 }

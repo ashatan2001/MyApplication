@@ -15,7 +15,7 @@ class BucketRemoteDataSource @Inject constructor(
     private val api: BucketApi
 ) {
     /**
-     * Загружает список продуктов, разрешенных для отгрузки в заданную точку выгрузки
+     * Загружает список бетоновозных телег
      *
      * @return [List<BucketDto>] при успехе.
      */

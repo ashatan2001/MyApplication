@@ -23,9 +23,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.domain.model.AuthState
 import com.example.myapplication.presentation.icon.AppIcons
-import com.example.myapplication.presentation.icon.Bucket
 import com.example.myapplication.presentation.icon.Bucket.Bucket
 import com.example.myapplication.presentation.ui.*
+import com.example.myapplication.presentation.ui.archive.ArchiveScreen
+import com.example.myapplication.presentation.ui.bucket.BucketScreen
 import com.example.myapplication.presentation.util.LayoutSize.NavigationRailWidth
 import com.example.myapplication.presentation.util.WindowSize
 import com.example.myapplication.presentation.util.rememberWindowSize

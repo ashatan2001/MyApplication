@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Help
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,27 +12,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import com.example.domain.model.BucketStatus
-import com.example.domain.model.LoadStatus
-import com.example.myapplication.presentation.icon.AppIcons
-import com.example.myapplication.presentation.icon.Bucket
-import com.example.myapplication.presentation.icon.Bucket.Bucket
-import com.example.myapplication.presentation.icon.SignalDisconnected
-import com.example.myapplication.presentation.icon.UnloadBucket
-import com.example.myapplication.presentation.icon.UnloadBucket.UnloadBucket
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
-import com.example.myapplication.presentation.util.StatusColors
 
 /**
  * Элемент легенды статусов: визуальное обозначение и его расшифровка.
  *
  * Единый источник правды: одни и те же данные используются и для иконок
- * в списках ([BucketStatusIcon], [StatusIcon]), и для карточки-легенды,
+ * в списках (BucketStatusIcon, StatusIcon), и для карточки-легенды,
  * поэтому расшифровка гарантированно соответствует отображаемым иконкам.
  *
+ * Конкретные маппинги статусов вынесены в отдельные файлы:
+ * телеги — BucketLegend.kt, заявки — LoadLegend.kt.
+ *
  * @property icon Векторная иконка статуса.
- * @property tint Цвет иконки из семантической палитры [StatusColors].
+ * @property tint Цвет иконки из семантической палитры StatusColors.
  * @property title Краткая человекочитаемая подпись (для списка и TalkBack).
  * @property description Развёрнутое описание значения статуса для легенды.
  */
@@ -57,181 +49,6 @@ data class StatusLegendSection(
 )
 
 /**
- * Возвращает визуальное обозначение статуса бетоновозной телеги.
- * null трактуется как [BucketStatus.UNKNOWN].
-
- * @param status Статус телеги или null, если статус не получен.
- * @return Элемент легенды с иконкой, цветом, подписью и описанием.
- */
-fun bucketStatusLegendItem(status: BucketStatus?): StatusLegendItem = when (status) {
-    BucketStatus.WAITING_FOR_LOADING -> StatusLegendItem(
-        icon = Icons.Outlined.Schedule,
-        tint = StatusColors.Orange,
-        title = "Ожидает загрузки",
-        description = "Телега остановлена под смесителем в ожидании загрузки."
-    )
-    BucketStatus.MOVING -> StatusLegendItem(
-        icon = Icons.Filled.FastForward,
-        tint = StatusColors.Blue,
-        title = "В движении",
-        description = "Телега движется по маршруту."
-    )
-    BucketStatus.STOPPED_AT_POINT -> StatusLegendItem(
-        icon = Icons.Filled.Pause,
-        tint = StatusColors.Gray,
-        title = "Остановлена",
-        description = "Телега остановлена и зафиксирована в произвольной точке."
-    )
-    BucketStatus.UNLOADING -> StatusLegendItem(
-        icon = AppIcons.Outlined.UnloadBucket,
-        tint = StatusColors.Green,
-        title = "Разгрузка",
-        description = "Идёт разгрузка телеги в точке назначения."
-    )
-    BucketStatus.DISCONNECTED -> StatusLegendItem(
-        icon = AppIcons.Outlined.SignalDisconnected,
-        tint = StatusColors.Red,
-        title = "Нет связи",
-        description = "Телега отключена: связь с ней потеряна."
-    )
-    BucketStatus.UNDER_REPAIR -> StatusLegendItem(
-        icon = Icons.Filled.Construction,
-        tint = StatusColors.Brown,
-        title = "Ремонт",
-        description = "Телега находится на ремонте."
-    )
-    BucketStatus.MANUAL_CONTROL -> StatusLegendItem(
-        icon = Icons.Filled.BackHand,
-        tint = StatusColors.Purple,
-        title = "Ручное управление",
-        description = "Телега находится на ручном управлении."
-    )
-    BucketStatus.UNKNOWN, null -> StatusLegendItem(
-        icon = Icons.AutoMirrored.Outlined.Help,
-        tint = StatusColors.LightGray,
-        title = "Неизвестный статус",
-        description = "Статус не распознан или данные от сервера некорректны."
-    )
-}
-
-/**
- * Возвращает визуальное обозначение флага загруженности телеги.
- *
- * @param isFull true — телега загружена, false — пуста.
- * @return Элемент легенды с иконкой, цветом, подписью и описанием.
- */
-fun bucketFullnessLegendItem(isFull: Boolean): StatusLegendItem = if (isFull) {
-    StatusLegendItem(
-        icon = AppIcons.Filled.Bucket,
-        tint = StatusColors.Green,
-        title = "Загружена",
-        description = "Телега загружена."
-    )
-} else {
-    StatusLegendItem(
-        icon = AppIcons.Outlined.Bucket,
-        tint = StatusColors.Gray,
-        title = "Пуста",
-        description = "Телега пуста."
-    )
-}
-
-/**
- * Возвращает визуальное обозначение статуса заявки на отгрузку.
- *
- * Иконки, цвета и подписи полностью соответствуют историческому
- * маппингу `StatusIcon` на экране очереди.
- *
- * @param status Статус заявки ([LoadStatus]).
- * @return Элемент легенды с иконкой, цветом, подписью и описанием.
- */
-fun loadStatusLegendItem(status: LoadStatus): StatusLegendItem = when (status) {
-    LoadStatus.IN_QUEUE -> StatusLegendItem(
-        icon = Icons.Outlined.Schedule,
-        tint = StatusColors.Orange,
-        title = "В очереди",
-        description = "Заявка ожидает отгрузки в очереди терминала."
-    )
-    LoadStatus.COMPLETED -> StatusLegendItem(
-        icon = Icons.Outlined.CheckCircle,
-        tint = StatusColors.Green,
-        title = "Выполнена",
-        description = "Заявка выполнена."
-    )
-    LoadStatus.DEFECT -> StatusLegendItem(
-        icon = Icons.Outlined.ErrorOutline,
-        tint = StatusColors.Red,
-        title = "Брак",
-        description = "Заявка признана браком."
-    )
-    LoadStatus.CANCELLED -> StatusLegendItem(
-        icon = Icons.Outlined.Cancel,
-        tint = StatusColors.Gray,
-        title = "Отменена",
-        description = "Заявка аннулирована и не будет выполнена."
-    )
-    LoadStatus.WEIGHED -> StatusLegendItem(
-        icon = Icons.Filled.Scale,
-        tint = StatusColors.Green,
-        title = "Взвешена",
-        description = "Заявка выполнена и проведено взвешивание."
-    )
-    LoadStatus.ARCHIVED -> StatusLegendItem(
-        icon = Icons.Filled.Archive,
-        tint = StatusColors.Purple,
-        title = "В архиве",
-        description = "Заявка отправлена в архив вручную."
-    )
-    LoadStatus.LOADING -> StatusLegendItem(
-        icon = Icons.Filled.LocalShipping,
-        tint = StatusColors.Blue,
-        title = "Под загрузкой",
-        description = "Машина находится под загрузкой."
-    )
-    LoadStatus.UNKNOWN -> StatusLegendItem(
-        icon = Icons.AutoMirrored.Outlined.Help,
-        tint = StatusColors.LightGray,
-        title = "Неизвестный статус",
-        description = "Статус не распознан: некорректные данные от сервера."
-    )
-}
-
-/**
- * Собирает секции легенды для экрана бетоновозных телег.
- *
- * Порядок статусов соответствует порядку объявления в [BucketStatus].
- *
- * @return Секции «Загруженность телеги» и «Статус телеги».
- */
-fun bucketStatusLegendSections(): List<StatusLegendSection> = listOf(
-    StatusLegendSection(
-        title = "Загруженность телеги",
-        items = listOf(
-            bucketFullnessLegendItem(isFull = true),
-            bucketFullnessLegendItem(isFull = false)
-        )
-    ),
-    StatusLegendSection(
-        title = "Статус телеги",
-        items = BucketStatus.entries.map { bucketStatusLegendItem(it) }
-    )
-)
-
-/**
- * Собирает секции легенды для экрана очереди заявок.
- *
- * Порядок статусов соответствует порядку объявления в [LoadStatus].
- *
- * @return Единственная секция «Статус заявки».
- */
-fun loadStatusLegendSections(): List<StatusLegendSection> = listOf(
-    StatusLegendSection(
-        title = "Статус заявки",
-        items = LoadStatus.entries.map { loadStatusLegendItem(it) }
-    )
-)
-
-/**
  * Кнопка открытия карточки с расшифровкой иконок статусов.
  *
  * Единый вид триггера на экранах телег и очереди: текстовая кнопка
@@ -248,7 +65,7 @@ fun StatusLegendButton(
     TextButton(onClick = onClick, modifier = modifier) {
         Icon(
             imageVector = Icons.Outlined.Info,
-            contentDescription =  "Обозначения статусов",
+            contentDescription = "Обозначения статусов",
             modifier = Modifier.size(IconSize.Inline)
         )
     }
@@ -257,7 +74,7 @@ fun StatusLegendButton(
 /**
  * Карточка-легенда с расшифровкой иконок статусов в модальном диалоге.
  *
- * Оформлена по паттерну [LoadCardDialog]: Material 3 [AlertDialog]
+ * Оформлена по паттерну [com.example.myapplication.presentation.ui.load.LoadCardDialog]: Material 3 [AlertDialog]
  * с кнопкой «Закрыть». Содержимое прокручивается, поэтому легенда
  * полностью доступна и на маленьких экранах. Секции разделены
  * горизонтальными разделителями, стиль заголовков секций совпадает

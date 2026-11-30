@@ -35,6 +35,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.model.Load
 import com.example.domain.model.LoadStatus
 import com.example.domain.model.Terminal
+import com.example.myapplication.presentation.ui.load.loadStatusLegendItem
+import com.example.myapplication.presentation.ui.load.loadStatusLegendSections
 import com.example.myapplication.presentation.util.AppElevation
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
@@ -847,7 +849,7 @@ private fun BoxScope.QueueProcessingIndicator(visible: Boolean) {
 /**
  * Визуальные обозначения статусов заявки.
  *
- * Иконка, цвет и подпись берутся из [loadStatusLegendItem] — единого
+ * Иконка, цвет и подпись берутся из [com.example.myapplication.presentation.ui.load.loadStatusLegendItem] — единого
  * источника для иконок списка и карточки-легенды.
  * contentDescription — человекочитаемая подпись статуса (не enum.name),
  * чтобы TalkBack озвучивал «В очереди», а не «IN_QUEUE».
