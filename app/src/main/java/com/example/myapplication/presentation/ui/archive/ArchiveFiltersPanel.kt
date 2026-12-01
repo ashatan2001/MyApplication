@@ -5,7 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
@@ -116,7 +116,7 @@ internal fun FiltersPanelHeader(
      * Для обычной карточки оставляем стрелку вниз.
      */
     val arrowIcon = when {
-        isSidePanel && expanded -> Icons.AutoMirrored.Filled.KeyboardArrowRight
+        isSidePanel && expanded -> Icons.AutoMirrored.Filled.KeyboardArrowLeft
         else -> Icons.Filled.KeyboardArrowDown
     }
 

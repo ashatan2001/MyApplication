@@ -21,18 +21,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.example.domain.model.Bucket
 import com.example.domain.model.BucketStatus
-import com.example.myapplication.presentation.util.AppElevation
-import com.example.myapplication.presentation.util.AppShape
-import com.example.myapplication.presentation.util.IconSize
-import com.example.myapplication.presentation.util.Spacing
+import com.example.myapplication.presentation.util.*
 import kotlinx.coroutines.launch
-import com.example.myapplication.presentation.util.AppAlpha
-import com.example.myapplication.presentation.util.ComponentSize
-import com.example.myapplication.presentation.util.WindowSize
-import com.example.myapplication.presentation.util.rememberWindowSize
 
 /**
  * Доля ширины центральной зоны статусов на широких экранах (MEDIUM/EXPANDED).

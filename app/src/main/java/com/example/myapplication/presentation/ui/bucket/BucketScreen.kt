@@ -14,9 +14,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.icon.SignalDisconnected
-import com.example.myapplication.presentation.ui.load.LoadCardDialog
 import com.example.myapplication.presentation.ui.StatusLegendButton
 import com.example.myapplication.presentation.ui.StatusLegendDialog
+import com.example.myapplication.presentation.ui.load.LoadCardDialog
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
 import com.example.myapplication.presentation.viewmodel.BucketEvent
