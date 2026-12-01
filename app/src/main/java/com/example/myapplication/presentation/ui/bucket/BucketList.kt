@@ -132,6 +132,12 @@ private fun BucketItem(
                     )
                 }
 
+                IsFullIcon(isFull = bucket.isFull)
+                Spacer(modifier = Modifier.width(Spacing.Md))
+                // Для иконки статуса используем приоритетный статус из множества —
+                // он определяет, какая иконка/цвет будут показаны в списке.
+                BucketStatusIcon(status = bucket.primaryStatus)
+
                 // Блок «Разгрузка» показывается только телеге, которая остановлена,
                 // стоит в своей точке разгрузки и загружена. Отступ-разделитель
                 // рисуется вместе с блоком, чтобы у остальных телег не было пустой дыры.
@@ -144,11 +150,6 @@ private fun BucketItem(
                     Spacer(modifier = Modifier.width(Spacing.Lg))
                 }
 
-                IsFullIcon(isFull = bucket.isFull)
-                Spacer(modifier = Modifier.width(Spacing.Md))
-                // Для иконки статуса используем приоритетный статус из множества —
-                // он определяет, какая иконка/цвет будут показаны в списке.
-                BucketStatusIcon(status = bucket.primaryStatus)
                 Spacer(modifier = Modifier.width(Spacing.Sm))
                 Icon(
                     imageVector = Icons.Filled.KeyboardArrowDown,

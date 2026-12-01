@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
@@ -84,15 +85,15 @@ internal fun FiltersCard(
 /**
  * Кликабельная шапка панели «Фильтры и сортировка».
  *
- * Единый заголовок для карточки фильтров (COMPACT/MEDIUM) и боковой панели
- * (EXPANDED): иконка фильтра, название, вращающийся шеврон раскрытия.
- * В свёрнутом состоянии под названием выводится сводка активных фильтров,
- * чтобы было видно, с какими параметрами загружена таблица.
+ * Для компактной карточки используется стрелка вниз, которая поворачивается
+ * при раскрытии. Для боковой панели используется горизонтальная стрелка:
+ * в раскрытом состоянии — вправо, чтобы скрыть панель.
  *
- * @param expanded Раскрыта ли панель (определяет направление шеврона и сводку).
+ * @param expanded Раскрыта ли панель фильтров.
  * @param state Текущее состояние экрана для сводки фильтров.
  * @param onToggle Колбэк нажатия на шапку.
  * @param modifier Модификатор контейнера шапки.
+ * @param isSidePanel Флаг боковой панели фильтров.
  */
 @Composable
 internal fun FiltersPanelHeader(
@@ -100,11 +101,24 @@ internal fun FiltersPanelHeader(
     state: ArchiveScreenState,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    isSidePanel: Boolean = false,
 ) {
     val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
+        targetValue = if (!isSidePanel && expanded) 180f else 0f,
         label = "filters_arrow_rotation",
     )
+
+    /**
+     * Для боковой панели используем горизонтальную стрелку:
+     * - если панель раскрыта — стрелка вправо, чтобы скрыть фильтры;
+     * - если панель свёрнута — стрелка влево, чтобы раскрыть фильтры.
+     *
+     * Для обычной карточки оставляем стрелку вниз.
+     */
+    val arrowIcon = when {
+        isSidePanel && expanded -> Icons.AutoMirrored.Filled.KeyboardArrowRight
+        else -> Icons.Filled.KeyboardArrowDown
+    }
 
     Row(
         modifier = modifier
@@ -122,7 +136,9 @@ internal fun FiltersPanelHeader(
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(IconSize.Inline),
         )
+
         Spacer(modifier = Modifier.width(Spacing.Sm))
+
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Фильтры и сортировка",
@@ -131,6 +147,7 @@ internal fun FiltersPanelHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+
             if (!expanded) {
                 Text(
                     text = filtersSummary(state),
@@ -141,9 +158,11 @@ internal fun FiltersPanelHeader(
                 )
             }
         }
+
         Spacer(modifier = Modifier.width(Spacing.Sm))
+
         Icon(
-            imageVector = Icons.Filled.KeyboardArrowDown,
+            imageVector = arrowIcon,
             contentDescription = if (expanded) "Скрыть фильтры" else "Показать фильтры",
             modifier = Modifier
                 .size(IconSize.Md)

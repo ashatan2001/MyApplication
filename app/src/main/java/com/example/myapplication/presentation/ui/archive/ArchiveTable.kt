@@ -1,5 +1,6 @@
 package com.example.myapplication.presentation.ui.archive
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -54,7 +55,7 @@ internal fun ArchiveTable(
     val requiredWidth = DateColumnWidth + columns.fold(0.dp) { acc, c -> acc + c.width }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val stretch = maxWidth >= requiredWidth
+        val stretch = this.maxWidth >= requiredWidth
 
         Column(modifier = Modifier.fillMaxWidth()) {
             TableHeader(columns = columns, stretch = stretch, scrollState = scrollState)

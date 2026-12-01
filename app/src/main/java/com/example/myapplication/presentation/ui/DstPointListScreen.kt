@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -300,24 +301,25 @@ private fun DstPointRow(
         Spacer(modifier = Modifier.width(Spacing.Sm))
 
         // Кнопка выгрузки: появляется только при прибытии телеги на точку
-        if (arrivedBucket != null) {
-            TextButton(
-                onClick = { onUnload(arrivedBucket) },
-                contentPadding = PaddingValues(horizontal = Spacing.Sm),
-                modifier = Modifier.testTag("unload-button-${dstPoint.zoneId}")
-            ) {
-                Icon(
-                    imageVector = AppIcons.Outlined.UnloadBucket,
-                    contentDescription = "Выгрузить",
-                    modifier = Modifier.size(IconSize.Inline)
-                )
-                /*Spacer(modifier = Modifier.width(Spacing.Xs))
-                Text(
-                    text = "Выгрузить",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = StatusColors.Success
-                )*/
-            }
+        TextButton(
+            onClick = { arrivedBucket?.let { onUnload(it) } },
+            enabled = arrivedBucket != null,
+            contentPadding = PaddingValues(horizontal = Spacing.Sm),
+            modifier = Modifier
+                .testTag("unload-button-${dstPoint.zoneId}")
+                .alpha(if (arrivedBucket != null) 1f else 0f)
+        ) {
+            Icon(
+                imageVector = AppIcons.Outlined.UnloadBucket,
+                contentDescription = "Выгрузить",
+                modifier = Modifier.size(IconSize.Inline)
+            )
+            /* Spacer(modifier = Modifier.width(Spacing.Xs))
+            Text(
+                 text = "Выгрузить",
+                 style = MaterialTheme.typography.labelMedium,
+                 color = MaterialTheme.colorScheme.secondary
+             )*/
         }
 
         // Кнопка заказа
@@ -332,7 +334,7 @@ private fun DstPointRow(
                 modifier = Modifier.size(IconSize.Inline),
                 tint = MaterialTheme.colorScheme.secondary
             )
-            /*Spacer(modifier = Modifier.width(Spacing.Xs))
+            /* Spacer(modifier = Modifier.width(Spacing.Xs))
             Text(
                 text = "Заказать",
                 style = MaterialTheme.typography.labelMedium,

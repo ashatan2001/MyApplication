@@ -76,6 +76,7 @@ fun ArchiveScreen(viewModel: ArchiveViewModel = hiltViewModel()) {
                                 expanded = true,
                                 state = state,
                                 onToggle = { filtersExpanded = false },
+                                isSidePanel = true
                             )
                             HorizontalDivider()
                             ArchiveForm(
@@ -103,6 +104,7 @@ fun ArchiveScreen(viewModel: ArchiveViewModel = hiltViewModel()) {
                             expanded = false,
                             state = state,
                             onToggle = { filtersExpanded = true },
+                            isSidePanel = true
                         )
                     }
                     ArchiveContent(

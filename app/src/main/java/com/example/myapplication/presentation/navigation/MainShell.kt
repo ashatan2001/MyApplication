@@ -246,14 +246,14 @@ private fun MainNavigationRail(
             enabled = isAuthenticated
         )
         NavigationRailItem(
-            icon = { Icon(Icons.Default.Inventory2, contentDescription = "Телеги") },
+            icon = { Icon(AppIcons.Filled.Bucket, contentDescription = "Телеги") },
             label = { Text("Телеги", fontSize = 12.sp) },
             selected = currentRoute == Routers.BucketList.route,
             onClick = onBucketListClick,
             enabled = isAuthenticated
         )
         NavigationRailItem(
-            icon = { Icon(Icons.Default.TableView, contentDescription = "Архив") },
+            icon = { Icon(Icons.Default.Archive, contentDescription = "Архив") },
             label = { Text("Архив", fontSize = 12.sp) },
             selected = currentRoute == Routers.Archive.route,
             onClick = onArchiveClick,
