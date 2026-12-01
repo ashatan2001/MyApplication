@@ -1,6 +1,7 @@
 package com.example.myapplication.presentation.ui.bucket
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,14 +21,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.example.domain.model.Bucket
+import com.example.domain.model.BucketStatus
 import com.example.myapplication.presentation.util.AppElevation
+import com.example.myapplication.presentation.util.AppShape
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
 import kotlinx.coroutines.launch
+import com.example.myapplication.presentation.util.AppAlpha
+import com.example.myapplication.presentation.util.ComponentSize
+import com.example.myapplication.presentation.util.WindowSize
+import com.example.myapplication.presentation.util.rememberWindowSize
 
-/** Прозрачность заблокированных иконок управления (стандарт Material для disabled-состояния). */
-private const val DISABLED_ICON_ALPHA = 0.38f
+/**
+ * Доля ширины центральной зоны статусов на широких экранах (MEDIUM/EXPANDED).
+ *
+ * Зона статусов шире боковых (вес 1f каждая), чтобы chip с текстом
+ * («Ожидает загрузки») помещался без обрезки; равенство весов левой и правой
+ * зон удерживает её по центру шапки.
+ */
+private const val STATUS_ZONE_WEIGHT = 1.4f
 
 /**
  * Список бетоновозных телег с возможностью раскрытия деталей и автоматической прокруткой.
@@ -73,11 +87,14 @@ internal fun BucketList(
 }
 
 /**
- * Элемент списка бетоновозной телеги.
+ * Карточка бетоновозной телеги с цветной полосой-акцентом и тремя зонами.
  *
- * В закрытом состоянии отображает имя, блок управления разгрузкой (только для
- * телег, удовлетворяющих [Bucket.canControlUnloading]), флаг загруженности
- * и приоритетный статус. В раскрытом — детальную информацию.
+ * Слева направо: идентификация (имя + маршрут), статусы (заполненность + состояние),
+ * контекстные действия разгрузки. Шеврон раскрытия всегда крайний справа.
+ *
+ * Полоса-акцент растягивается на всю высоту карточки (включая раскрытые детали):
+ * внешний [Row] измеряется с [IntrinsicSize.Min], поэтому [Modifier.fillMaxHeight]
+ * у полосы получает конечную высоту, а не падает в бесконечных ограничениях.
  *
  * @param bucket Модель бетоновозной телеги.
  * @param isActionInProgress true, пока для телеги выполняется команда разгрузки:
@@ -101,6 +118,8 @@ private fun BucketItem(
         targetValue = if (isExpanded) 180f else 0f,
         label = "arrow_rotation",
     )
+    // Единый источник цвета: тот же item, что используется в chip состояния и в легенде.
+    val statusItem = bucketStatusLegendItem(bucket.primaryStatus)
 
     Card(
         modifier = Modifier
@@ -108,64 +127,293 @@ private fun BucketItem(
             .padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
         elevation = CardDefaults.cardElevation(defaultElevation = AppElevation.Card),
     ) {
-        Column {
-            Row(
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            // Полоса-акцент: семантика приоритетного статуса (движение/разгрузка/нет связи/ремонт).
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
+                    .width(ComponentSize.AccentStripeWidth)
+                    .fillMaxHeight()
+                    .background(statusItem.tint)
+            )
+
+            Column(modifier = Modifier.weight(1f)) {
+                BucketHeader(
+                    bucket = bucket,
+                    isExpanded = isExpanded,
+                    rotation = rotation,
+                    isActionInProgress = isActionInProgress,
+                    windowSize = rememberWindowSize(),
+                    onToggleExpand = {
                         val willExpand = !isExpanded
                         isExpanded = willExpand
                         if (willExpand) {
                             onExpandRequest()
                         }
-                    }
-                    .padding(Spacing.Md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = bucket.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                IsFullIcon(isFull = bucket.isFull)
-                Spacer(modifier = Modifier.width(Spacing.Md))
-                // Для иконки статуса используем приоритетный статус из множества —
-                // он определяет, какая иконка/цвет будут показаны в списке.
-                BucketStatusIcon(status = bucket.primaryStatus)
-
-                // Блок «Разгрузка» показывается только телеге, которая остановлена,
-                // стоит в своей точке разгрузки и загружена. Отступ-разделитель
-                // рисуется вместе с блоком, чтобы у остальных телег не было пустой дыры.
-                if (bucket.canControlUnloading) {
-                    UnloadingControls(
-                        enabled = !isActionInProgress,
-                        onOpenClick = { onOpenBucketClick(bucket.id) },
-                        onCloseClick = { onCloseBucketClick(bucket.id) },
-                    )
-                    Spacer(modifier = Modifier.width(Spacing.Lg))
-                }
-
-                Spacer(modifier = Modifier.width(Spacing.Sm))
-                Icon(
-                    imageVector = Icons.Filled.KeyboardArrowDown,
-                    contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
-                    modifier = Modifier
-                        .size(IconSize.Md)
-                        .rotate(rotation),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    },
+                    onOpenBucketClick = onOpenBucketClick,
+                    onCloseBucketClick = onCloseBucketClick,
                 )
+
+                if (isExpanded) {
+                    HorizontalDivider()
+                    ExpandedBucketContent(
+                        bucket = bucket,
+                        onLoadClick = onLoadClick,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Шапка карточки телеги: зоны A (идентификация), B (статусы), C (действия) и шеврон.
+ *
+ * Раскладка зависит от класса ширины окна:
+ * - [WindowSize.COMPACT] — плотная цепочка: зона A забирает всё свободное место,
+ *   зоны B и C занимают ширину по контенту; текстовые подписи статусов скрыты,
+ *   чтобы имя телеги не обрезалось на узком экране;
+ * - [WindowSize.MEDIUM] и [WindowSize.EXPANDED] — три взвешенные колонки:
+ *   равенство весов A и C удерживает зону B ровно посередине шапки независимо
+ *   от того, показан ли блок «Разгрузка».
+ *
+ * Шеврон раскрытия в обоих режимах остаётся крайним справа.
+ *
+ * @param bucket Модель бетоновозной телеги.
+ * @param isExpanded Раскрыта ли карточка (для подписи шеврона).
+ * @param rotation Текущий угол поворота шеврона из анимации.
+ * @param isActionInProgress true, пока для телеги выполняется команда разгрузки.
+ * @param windowSize Текущий класс ширины окна.
+ * @param onToggleExpand Колбэк переключения раскрытия карточки.
+ * @param onOpenBucketClick Колбэк команды начала разгрузки телеги.
+ * @param onCloseBucketClick Колбэк команды завершения разгрузки телеги.
+ */
+@Composable
+private fun BucketHeader(
+    bucket: Bucket,
+    isExpanded: Boolean,
+    rotation: Float,
+    isActionInProgress: Boolean,
+    windowSize: WindowSize,
+    onToggleExpand: () -> Unit,
+    onOpenBucketClick: (Int) -> Unit,
+    onCloseBucketClick: (Int) -> Unit,
+) {
+    val compact = windowSize == WindowSize.COMPACT
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                onClickLabel = if (isExpanded) "Свернуть" else "Развернуть",
+                onClick = onToggleExpand,
+            )
+            .padding(Spacing.Md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Зона A — идентификация: в обоих режимах забирает свободную ширину.
+        BucketIdentity(
+            bucket = bucket,
+            modifier = Modifier.weight(1f),
+        )
+
+        Spacer(modifier = Modifier.width(Spacing.Sm))
+
+        if (compact) {
+            // Телефон: статусы и действия по контенту, без текстовых подписей.
+            BucketStatuses(bucket = bucket, showLabels = false)
+
+            Spacer(modifier = Modifier.width(Spacing.Sm))
+
+            BucketActions(
+                bucket = bucket,
+                isActionInProgress = isActionInProgress,
+                showPanelLabel = false,
+                onOpenBucketClick = onOpenBucketClick,
+                onCloseBucketClick = onCloseBucketClick,
+            )
+        } else {
+            // Планшет: зона B — центральная колонка фиксированной доли ширины.
+            Box(
+                modifier = Modifier.weight(STATUS_ZONE_WEIGHT),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                BucketStatuses(bucket = bucket, showLabels = true)
             }
 
-            if (isExpanded) {
-                HorizontalDivider()
-                ExpandedBucketContent(
+            Spacer(modifier = Modifier.width(Spacing.Sm))
+
+            // Зона C того же веса, что и A — удерживает зону B по центру.
+            Box(
+                modifier = Modifier.weight(0.3f),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                BucketActions(
                     bucket = bucket,
-                    onLoadClick = onLoadClick,
+                    isActionInProgress = isActionInProgress,
+                    showPanelLabel = true,
+                    onOpenBucketClick = onOpenBucketClick,
+                    onCloseBucketClick = onCloseBucketClick,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(Spacing.Sm))
+
+        // Единая точка входа в детали — всегда крайний справа.
+        Icon(
+            imageVector = Icons.Filled.KeyboardArrowDown,
+            contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
+            modifier = Modifier
+                .size(IconSize.Md)
+                .rotate(rotation),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Зона C — контекстные действия разгрузки.
+ *
+ * Блок показывается целиком только при [Bucket.canControlUnloading]; отсутствие
+ * блока не влияет на положение остальных зон, так как он живёт внутри своей колонки.
+ *
+ * @param bucket Модель бетоновозной телеги.
+ * @param isActionInProgress true, пока выполняется команда разгрузки.
+ * @param showPanelLabel Показывать ли подпись «Разгрузка» над иконками.
+ * @param onOpenBucketClick Колбэк команды начала разгрузки телеги.
+ * @param onCloseBucketClick Колбэк команды завершения разгрузки телеги.
+ * @param modifier Модификатор контейнера зоны.
+ */
+@Composable
+private fun BucketActions(
+    bucket: Bucket,
+    isActionInProgress: Boolean,
+    showPanelLabel: Boolean,
+    onOpenBucketClick: (Int) -> Unit,
+    onCloseBucketClick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (bucket.canControlUnloading) {
+            UnloadingControls(
+                enabled = !isActionInProgress,
+                showLabel = showPanelLabel,
+                onOpenClick = { onOpenBucketClick(bucket.id) },
+                onCloseClick = { onCloseBucketClick(bucket.id) },
+            )
+            Spacer(modifier = Modifier.width(Spacing.Sm))
+        }
+    }
+}
+
+/**
+ * Зона A — идентификация телеги.
+ *
+ * Имя крупно и жирно, под ним маршрут мелким серым. Когда текущий участок
+ * совпадает с участком назначения, оба числа одинаковы — это визуально
+ * читается как «телега на месте разгрузки».
+ *
+ * @param bucket Модель бетоновозной телеги.
+ * @param modifier Модификатор контейнера зоны (обычно [Modifier.weight] из шапки).
+ */
+@Composable
+private fun BucketIdentity(
+    bucket: Bucket,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = bucket.name,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(Spacing.Xs))
+        Text(
+            text = "Участок ${bucket.zoneNumber} → Участок ${bucket.dstZone}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Зона B — статусы телеги.
+ *
+ * Заполненность показана иконкой телеги (filled зелёная / outlined серая),
+ * состояние — chip с иконкой и, при достаточной ширине экрана, коротким текстом.
+ *
+ * @param bucket Модель бетоновозной телеги.
+ * @param showLabels Показывать ли текстовую подпись состояния; на телефоне false.
+ * @param modifier Модификатор контейнера зоны.
+ */
+@Composable
+private fun BucketStatuses(
+    bucket: Bucket,
+    showLabels: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+    ) {
+        IsFullIcon(isFull = bucket.isFull)
+        BucketStatusChip(status = bucket.primaryStatus, showLabel = showLabels)
+    }
+}
+
+/**
+ * Chip приоритетного состояния телеги: иконка на тонированной подложке,
+ * опционально с короткой подписью.
+ *
+ * Иконка, цвет и текст берутся из [bucketStatusLegendItem] — того же источника,
+ * что использует полоса-акцент карточки и карточка-легенда.
+ *
+ * Когда подпись скрыта ([showLabel] = false), её текст переезжает в
+ * contentDescription иконки: расшифровка остаётся доступной для TalkBack
+ * и в карточке-легенде, а визуально chip занимает минимум места.
+ *
+ * @param status Приоритетный статус телеги.
+ * @param showLabel Показывать ли текстовую подпись рядом с иконкой.
+ * @param modifier Модификатор контейнера chip.
+ */
+@Composable
+private fun BucketStatusChip(
+    status: BucketStatus,
+    showLabel: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val item = bucketStatusLegendItem(status = status)
+
+    Surface(
+        modifier = modifier,
+        shape = AppShape.Medium,
+        color = item.tint.copy(alpha = AppAlpha.TonalContainer),
+        contentColor = item.tint,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.Sm, vertical = Spacing.Xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Xsm),
+        ) {
+            Icon(
+                imageVector = item.icon,
+                // Без видимой подписи иконка становится смысловой, а не декоративной.
+                contentDescription = if (showLabel) null else item.title,
+                modifier = Modifier.size(IconSize.Inline),
+            )
+            if (showLabel) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -175,8 +423,8 @@ private fun BucketItem(
 /**
  * Иконка, отображающая флаг загруженности телеги.
  *
- * Визуальные параметры берутся из [bucketFullnessLegendItem] — единого
- * источника для иконок списка и карточки-легенды.
+ * Визуальные параметры берутся из [bucketFullnessLegendItem]: заполненная телега —
+ * filled-иконка зелёного цвета, пустая — outlined серая.
  *
  * @param isFull true, если телега загружена, false — если пуста.
  */
@@ -193,14 +441,17 @@ private fun IsFullIcon(isFull: Boolean) {
 }
 
 /**
- * Блок управления разгрузкой телеги: подпись «Разгрузка» над строкой из двух иконок.
+ * Зона C — контекстный блок управления разгрузкой на собственной тонированной плашке.
  *
- * Обе иконки живут в одной строке ([Row]) под общей подписью:
- * LockOpen — начать разгрузку, Lock — завершить.
+ * Подпись «Разгрузка» сверху (если [showLabel] = true), под ней строка из двух иконок:
+ * LockOpen — начать разгрузку, Lock — завершить. На телефоне подпись скрывается,
+ * плашка с иконками остаётся — обособление действий от статусов сохраняется.
+ *
  * Пока команда выполняется ([enabled] = false), обе иконки гаснут и не кликаются —
- * защита от повторной отправки двойным тапом; подпись остаётся видимой.
+ * защита от повторной отправки двойным тапом.
  *
  * @param enabled true, если команды разрешены (нет выполняющейся команды для телеги).
+ * @param showLabel Показывать ли подпись «Разгрузка» над иконками.
  * @param onOpenClick Колбэк клика по иконке начала разгрузки.
  * @param onCloseClick Колбэк клика по иконке завершения разгрузки.
  * @param modifier Модификатор контейнера блока.
@@ -208,30 +459,51 @@ private fun IsFullIcon(isFull: Boolean) {
 @Composable
 private fun UnloadingControls(
     enabled: Boolean,
+    showLabel: Boolean,
     onOpenClick: () -> Unit,
     onCloseClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val disabledTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = DISABLED_ICON_ALPHA)
+    val disabledTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppAlpha.DisabledContent)
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+    Surface(
+        modifier = modifier,
+        shape = AppShape.Medium,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = AppAlpha.PanelContainer),
     ) {
-        UnloadingActionIcon(
-            imageVector = Icons.Default.LockOpen,
-            contentDescription = "Начать разгрузку",
-            tint = if (enabled) MaterialTheme.colorScheme.primary else disabledTint,
-            enabled = enabled,
-            onClick = onOpenClick,
-        )
-        UnloadingActionIcon(
-            imageVector = Icons.Default.Lock,
-            contentDescription = "Завершить разгрузку",
-            tint = if (enabled) MaterialTheme.colorScheme.error else disabledTint,
-            enabled = enabled,
-            onClick = onCloseClick,
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = Spacing.Sm, vertical = Spacing.Xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.Xs),
+        ) {
+            if (showLabel) {
+                Text(
+                    text = "Разгрузка",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+            ) {
+                UnloadingActionIcon(
+                    imageVector = Icons.Default.LockOpen,
+                    contentDescription = "Начать разгрузку",
+                    tint = if (enabled) MaterialTheme.colorScheme.primary else disabledTint,
+                    enabled = enabled,
+                    onClick = onOpenClick,
+                )
+                UnloadingActionIcon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = "Завершить разгрузку",
+                    tint = if (enabled) MaterialTheme.colorScheme.error else disabledTint,
+                    enabled = enabled,
+                    onClick = onCloseClick,
+                )
+            }
+        }
     }
 }
 

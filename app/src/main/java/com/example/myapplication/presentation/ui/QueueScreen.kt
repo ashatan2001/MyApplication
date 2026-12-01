@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -37,9 +38,14 @@ import com.example.domain.model.LoadStatus
 import com.example.domain.model.Terminal
 import com.example.myapplication.presentation.ui.load.loadStatusLegendItem
 import com.example.myapplication.presentation.ui.load.loadStatusLegendSections
+import com.example.myapplication.presentation.util.AppAlpha
 import com.example.myapplication.presentation.util.AppElevation
+import com.example.myapplication.presentation.util.AppShape
+import com.example.myapplication.presentation.util.ComponentSize
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
+import com.example.myapplication.presentation.util.WindowSize
+import com.example.myapplication.presentation.util.rememberWindowSize
 import com.example.myapplication.presentation.viewmodel.QueueEvent
 import com.example.myapplication.presentation.viewmodel.QueueUiState
 import com.example.myapplication.presentation.viewmodel.QueueViewModel
@@ -48,72 +54,53 @@ import kotlinx.coroutines.launch
 /**
  * Экран очереди заявок на отгрузку, сгруппированных по терминалам.
  *
- * Реализован по гайдлайнам Material 3:
- * - вместо блокирующего скрима — один линейный индикатор у верхней кромки
- *   списка на время операции; контент остаётся видимым и прокручиваемым;
- * - отключаются только конфликтующие действия (enabled у контролов),
- *   просмотр и раскрытие карточек доступны всегда;
- * - обновление — pull-to-refresh с сохранением контента на экране;
- * - результаты операций — Snackbar с окраской по типу сообщения;
- * - удаление — через модальный диалог подтверждения (каноничная модальность M3).
- *
- * Действия с заявкой доступны по видимой кнопке «⋮» на строке
- * (тап и long-press сохранены как дополнительные ярлыки):
- * изменение количества, перемещение в очереди, удаление с подтверждением.
- *
- * В шапке экрана размещена кнопка «Обозначения статусов», открывающая
- * карточку-легенду с расшифровкой иконок статусов заявок. Легенда — это
- * просмотр, а не мутация, поэтому кнопка доступна всегда, в том числе
- * во время операций и обновления.
+ * Поведение по Material 3 сохранено: вместо блокирующего скрима — линейный
+ * индикатор у верхней кромки списка; контент остаётся видимым и прокручиваемым;
+ * отключаются только конфликтующие действия; обновление — pull-to-refresh;
+ * результаты операций — Snackbar с окраской по типу сообщения; удаление —
+ * через модальный диалог подтверждения.
  *
  * @param viewModel [QueueViewModel] для управления состоянием экрана.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QueueScreen(
-    viewModel: QueueViewModel = hiltViewModel()
-) {
+fun QueueScreen(viewModel: QueueViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isProcessing by viewModel.isProcessing.collectAsStateWithLifecycle()
     val state = uiState
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Цели диалогов; null — диалог закрыт.
-    // TODO: перенести в ViewModel, чтобы диалоги переживали смену конфигурации.
     var loadToEdit by remember { mutableStateOf<Load?>(null) }
     var loadToDelete by remember { mutableStateOf<Load?>(null) }
     var moveTarget by remember { mutableStateOf<MoveTarget?>(null) }
 
-    // Видимость карточки-легенды статусов; rememberSaveable — переживает смену конфигурации.
     var showStatusLegend by rememberSaveable { mutableStateOf(false) }
 
-    // Кэш последних успешно загруженных данных: по M3 контент не должен
-    // исчезать под спиннером при обновлении уже показанного списка.
+    // Кэш последних успешно загруженных данных: контент не исчезает под спиннером.
     var cachedLoads by remember { mutableStateOf<Map<Terminal, List<Load>>?>(null) }
+
     LaunchedEffect(state) {
         if (state is QueueUiState.Success) {
             cachedLoads = state.loadsByTerminal
         }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.loadQueue()
-    }
+    LaunchedEffect(Unit) { viewModel.loadQueue() }
 
-    // Одноразовые события: каждое сообщение несёт собственный признак ошибки.
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is QueueEvent.ShowMessage -> snackbarHostState.showSnackbar(
-                    QueueSnackbarVisuals(message = event.text, isError = event.isError)
-                )
+                is QueueEvent.ShowMessage -> {
+                    snackbarHostState.showSnackbar(
+                        QueueSnackbarVisuals(message = event.text, isError = event.isError),
+                    )
+                }
             }
         }
     }
 
     val isRefreshing = state is QueueUiState.Loading && cachedLoads != null
-    // Мутации запрещены во время операции и во время обновления (данные устаревают),
-    // но просмотр списка не блокируется никогда.
     val actionsEnabled = !isProcessing && state !is QueueUiState.Loading
 
     Scaffold(
@@ -122,39 +109,42 @@ fun QueueScreen(
                 val isError = (data.visuals as? QueueSnackbarVisuals)?.isError == true
                 Snackbar(
                     snackbarData = data,
-                    containerColor = if (isError) {
-                        MaterialTheme.colorScheme.errorContainer
-                    } else {
-                        MaterialTheme.colorScheme.inverseSurface
-                    },
-                    contentColor = if (isError) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.inverseOnSurface
-                    },
-                    dismissActionContentColor = if (isError) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.inverseOnSurface
-                    }
+                    containerColor =
+                        if (isError) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.inverseSurface
+                        },
+                    contentColor =
+                        if (isError) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.inverseOnSurface
+                        },
+                    dismissActionContentColor =
+                        if (isError) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.inverseOnSurface
+                        },
                 )
             }
         },
-        // Insets уже обработаны оболочкой MainShell — не дублируем отступы.
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
         ) {
-            // Кнопка открытия расшифровки иконок статусов: просмотр легенды
-            // безопасен и не блокируется во время фоновых операций.
+            // Кнопки управления представлением списка.
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.Md, vertical = Spacing.Xs),
-                horizontalArrangement = Arrangement.End
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.Md, vertical = Spacing.Xs),
+                horizontalArrangement = Arrangement.End,
             ) {
                 StatusLegendButton(onClick = { showStatusLegend = true })
             }
@@ -162,48 +152,55 @@ fun QueueScreen(
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
                 onRefresh = { if (!isProcessing) viewModel.loadQueue() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
             ) {
-                val displayLoads = when (state) {
-                    is QueueUiState.Success -> state.loadsByTerminal
-                    is QueueUiState.Loading -> cachedLoads
-                    is QueueUiState.Error -> null
-                }
+                val displayLoads =
+                    when (state) {
+                        is QueueUiState.Success -> state.loadsByTerminal
+                        is QueueUiState.Loading -> cachedLoads
+                        is QueueUiState.Error -> null
+                    }
 
                 when {
-                    state is QueueUiState.Error -> QueueErrorState(
-                        message = state.message,
-                        onRetry = viewModel::loadQueue,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                    // Первичная загрузка: circular по центру загружающегося контейнера (M3).
-                    displayLoads == null -> CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                    displayLoads.isEmpty() -> QueueEmptyState(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                    else -> TerminalGroupedList(
-                        loadsByTerminal = displayLoads,
-                        actionsEnabled = actionsEnabled,
-                        onEdit = { load -> loadToEdit = load },
-                        onMove = { load, maxPosition -> moveTarget = MoveTarget(load, maxPosition) },
-                        onDelete = { load -> loadToDelete = load }
-                    )
+                    state is QueueUiState.Error -> {
+                        QueueErrorState(
+                            message = state.message,
+                            onRetry = viewModel::loadQueue,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+
+                    displayLoads == null -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+
+                    displayLoads.isEmpty() -> {
+                        QueueEmptyState(
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+
+                    else -> {
+                        TerminalGroupedList(
+                            loadsByTerminal = displayLoads,
+                            actionsEnabled = actionsEnabled,
+                            onEdit = { load -> loadToEdit = load },
+                            onMove = { load, maxPosition -> moveTarget = MoveTarget(load, maxPosition) },
+                            onDelete = { load -> loadToDelete = load },
+                        )
+                    }
                 }
 
-                // M3: один линейный индикатор у верхней кромки контейнера
-                // на время мутации — без перекрытия контента скримом.
-                // Вызов вынесен в BoxScope.QueueProcessingIndicator, чтобы
-                // внешний ColumnScope не перехватывал разрешение AnimatedVisibility.
                 QueueProcessingIndicator(visible = isProcessing)
             }
         }
     }
 
-    // Диалог изменения количества продукции в заявке
     loadToEdit?.let { load ->
         EditLoadDialog(
             load = load,
@@ -211,11 +208,10 @@ fun QueueScreen(
                 loadToEdit = null
                 viewModel.updateLoad(load, quantity)
             },
-            onDismiss = { loadToEdit = null }
+            onDismiss = { loadToEdit = null },
         )
     }
 
-    // Диалог подтверждения удаления
     loadToDelete?.let { load ->
         ConfirmDeleteLoadDialog(
             loadId = load.id,
@@ -223,11 +219,10 @@ fun QueueScreen(
                 loadToDelete = null
                 viewModel.deleteLoad(load)
             },
-            onDismiss = { loadToDelete = null }
+            onDismiss = { loadToDelete = null },
         )
     }
 
-    // Диалог перемещения заявки в очереди
     moveTarget?.let { target ->
         MoveLoadDialog(
             load = target.load,
@@ -236,16 +231,15 @@ fun QueueScreen(
                 moveTarget = null
                 viewModel.moveLoad(target.load, number)
             },
-            onDismiss = { moveTarget = null }
+            onDismiss = { moveTarget = null },
         )
     }
 
-    // Карточка с расшифровкой иконок статусов заявок.
     if (showStatusLegend) {
         StatusLegendDialog(
             title = "Обозначения статусов заявок",
             sections = loadStatusLegendSections(),
-            onDismiss = { showStatusLegend = false }
+            onDismiss = { showStatusLegend = false },
         )
     }
 }
@@ -256,14 +250,16 @@ fun QueueScreen(
  * @property load Перемещаемая заявка.
  * @property maxPosition Размер очереди терминала — верхняя граница новой позиции.
  */
-private data class MoveTarget(val load: Load, val maxPosition: Int)
+private data class MoveTarget(
+    val load: Load,
+    val maxPosition: Int,
+)
 
 /**
  * Визуальные параметры Snackbar для сообщений очереди.
  *
- * Признак ошибки хранится в самом сообщении, а не в изменяемом состоянии
- * экрана: окраска гарантированно соответствует конкретному сообщению,
- * даже если события приходят подряд.
+ * Признак ошибки хранится в самом сообщении, а не в изменяемом состоянии экрана:
+ * окраска гарантированно соответствует конкретному сообщению.
  *
  * @property message Текст сообщения.
  * @property isError true — сообщение об ошибке: errorContainer, большая длительность.
@@ -277,7 +273,7 @@ private data class QueueSnackbarVisuals(
     override val actionLabel: String? = null,
     override val duration: SnackbarDuration =
         if (isError) SnackbarDuration.Long else SnackbarDuration.Short,
-    override val withDismissAction: Boolean = isError
+    override val withDismissAction: Boolean = isError,
 ) : SnackbarVisuals
 
 /**
@@ -287,7 +283,7 @@ private data class QueueSnackbarVisuals(
  * состояние раскрытых терминалов переживает смену конфигурации.
  *
  * @param loadsByTerminal Сгруппированные по терминалу заявки.
- * @param actionsEnabled Разрешены ли действия с заявками (false во время операции/обновления).
+ * @param actionsEnabled Разрешены ли действия с заявками.
  * @param onEdit Колбэк открытия диалога изменения заявки.
  * @param onMove Колбэк открытия диалога перемещения (заявка, размер очереди).
  * @param onDelete Колбэк открытия диалога подтверждения удаления.
@@ -298,7 +294,7 @@ private fun TerminalGroupedList(
     actionsEnabled: Boolean,
     onEdit: (Load) -> Unit,
     onMove: (Load, Int) -> Unit,
-    onDelete: (Load) -> Unit
+    onDelete: (Load) -> Unit,
 ) {
     val lazyListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -308,7 +304,7 @@ private fun TerminalGroupedList(
     LazyColumn(
         state = lazyListState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = Spacing.Sm)
+        contentPadding = PaddingValues(vertical = Spacing.Sm),
     ) {
         itemsIndexed(terminalList, key = { _, entry -> "terminal_${entry.key.id}" }) { index, entry ->
             val (terminal, loads) = entry
@@ -320,11 +316,12 @@ private fun TerminalGroupedList(
                 isExpanded = isExpanded,
                 onExpandClick = {
                     val willExpand = !isExpanded
-                    expandedTerminalIds = if (willExpand) {
-                        expandedTerminalIds + terminal.id
-                    } else {
-                        expandedTerminalIds - terminal.id
-                    }
+                    expandedTerminalIds =
+                        if (willExpand) {
+                            expandedTerminalIds + terminal.id
+                        } else {
+                            expandedTerminalIds - terminal.id
+                        }
                     if (willExpand) {
                         coroutineScope.launch { lazyListState.animateScrollToItem(index) }
                     }
@@ -332,25 +329,44 @@ private fun TerminalGroupedList(
                 actionsEnabled = actionsEnabled,
                 onEdit = onEdit,
                 onMove = onMove,
-                onDelete = onDelete
+                onDelete = onDelete,
             )
         }
     }
 }
 
 /**
- * Карточка терминала с раскрывающимся списком заявок.
+ * Определяет сводный статус терминала для полосы-акцента и chip.
  *
- * Заголовок кликабелен всегда: раскрытие — это просмотр, а не мутация,
- * и не должен блокироваться во время фоновых операций.
+ * Приоритет: идёт загрузка → есть заявки в очереди → статус первой заявки.
+ * Пустая очередь трактуется как [LoadStatus.UNKNOWN].
+ *
+ * @param loads Заявки терминала.
+ * @return Статус, задающий цвет и подпись сводного chip.
+ */
+private fun terminalAccentStatus(loads: List<Load>): LoadStatus =
+    when {
+        loads.any { it.status == LoadStatus.LOADING } -> LoadStatus.LOADING
+        loads.any { it.status == LoadStatus.IN_QUEUE } -> LoadStatus.IN_QUEUE
+        loads.isEmpty() -> LoadStatus.UNKNOWN
+        else -> loads.first().status
+    }
+
+/**
+ * Карточка терминала с цветной полосой-акцентом и раскрывающимся списком заявок.
+ *
+ * Шапка карточки разделена на:
+ * зона A — имя и число заявок,
+ * зона B — chip сводного состояния, справа — шеврон раскрытия. Заголовок
+ * кликабелен всегда: раскрытие — просмотр, а не мутация.
  *
  * @param terminal Модель терминала.
- * @param loads Список заявок, привязанных к данному терминалу.
+ * @param loads Список заявок терминала.
  * @param isExpanded Признак раскрытого состояния карточки.
- * @param onExpandClick Колбэк нажатия на заголовок карточки.
+ * @param onExpandClick Колбэк нажатия на заголовок.
  * @param actionsEnabled Разрешены ли действия с заявками.
  * @param onEdit Колбэк открытия диалога изменения заявки.
- * @param onMove Колбэк открытия диалога перемещения (заявка, размер очереди).
+ * @param onMove Колбэк открытия диалога перемещения.
  * @param onDelete Колбэк открытия диалога подтверждения удаления.
  */
 @Composable
@@ -362,79 +378,87 @@ private fun TerminalCard(
     actionsEnabled: Boolean,
     onEdit: (Load) -> Unit,
     onMove: (Load, Int) -> Unit,
-    onDelete: (Load) -> Unit
+    onDelete: (Load) -> Unit,
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
-        label = "arrow_rotation"
+        label = "arrow_rotation",
     )
+    val showLabels = rememberWindowSize() != WindowSize.COMPACT
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
-        elevation = CardDefaults.cardElevation(defaultElevation = AppElevation.Card)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
+        elevation = CardDefaults.cardElevation(defaultElevation = AppElevation.Card),
     ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onExpandClick() }
-                    .padding(Spacing.Md),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = terminal.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Заявок в очереди: ${loads.size}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                onClickLabel = if (isExpanded) "Свернуть" else "Развернуть",
+                                onClick = onExpandClick,
+                            ).padding(Spacing.Md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = terminal.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(modifier = Modifier.height(Spacing.Xs))
+                        Text(
+                            text = "Заявок в очереди: ${loads.size}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(Spacing.Sm))
+
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
+                        modifier =
+                            Modifier
+                                .size(IconSize.Md)
+                                .rotate(rotation),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                Spacer(modifier = Modifier.width(Spacing.Sm))
-
-                Icon(
-                    imageVector = Icons.Filled.KeyboardArrowDown,
-                    contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
-                    modifier = Modifier
-                        .size(IconSize.Md)
-                        .rotate(rotation),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (isExpanded) {
-                HorizontalDivider()
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Spacing.Md),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.Sm)
-                ) {
-                    Text(
-                        text = "Список заявок",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    loads.forEachIndexed { index, load ->
-                        LoadRow(
-                            load = load,
-                            canMove = loads.size > 1,
-                            actionsEnabled = actionsEnabled,
-                            onEdit = { onEdit(load) },
-                            onMove = { onMove(load, loads.size) },
-                            onDelete = { onDelete(load) }
+                if (isExpanded) {
+                    HorizontalDivider()
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(Spacing.Md),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.Sm),
+                    ) {
+                        Text(
+                            text = "Список заявок",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
                         )
-                        if (index < loads.lastIndex) {
-                            HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.Xs))
+                        loads.forEach { load ->
+                            LoadRow(
+                                load = load,
+                                canMove = loads.size > 1,
+                                actionsEnabled = actionsEnabled,
+                                showStatusLabel = showLabels,
+                                onEdit = { onEdit(load) },
+                                onMove = { onMove(load, loads.size) },
+                                onDelete = { onDelete(load) },
+                            )
                         }
                     }
                 }
@@ -444,16 +468,18 @@ private fun TerminalCard(
 }
 
 /**
- * Строка отдельной заявки в раскрывающемся списке.
+ * Строка заявки: полоса-акцент по статусу, идентификация, количество,
+ * chip состояния и плашка действий.
  *
- * Действия вызываются видимой кнопкой «⋮» или тапом по строке;
- * long-press с виброоткликом сохранён как дополнительный ярлык.
- * Во время операции строка переводится в disabled-состояние штатно
- * (через enabled), что корректно озвучивается сервисами accessibility.
+ * Действия вызываются видимой кнопкой «⋮» или тапом по строке; long-press
+ * с виброоткликом сохранён как дополнительный ярлык. Во время операции строка
+ * переводится в disabled-состояние штатно (через enabled), что корректно
+ * озвучивается сервисами accessibility.
  *
- * @param load Модель данных заявки.
+ * @param load Модель заявки.
  * @param canMove Доступно ли перемещение (в очереди терминала больше одной заявки).
  * @param actionsEnabled Разрешены ли действия с заявкой.
+ * @param showStatusLabel Показывать ли текстовую подпись chip; на телефоне false.
  * @param onEdit Колбэк открытия диалога изменения заявки.
  * @param onMove Колбэк открытия диалога перемещения.
  * @param onDelete Колбэк открытия диалога подтверждения удаления.
@@ -463,111 +489,187 @@ private fun LoadRow(
     load: Load,
     canMove: Boolean,
     actionsEnabled: Boolean,
+    showStatusLabel: Boolean,
     onEdit: () -> Unit,
     onMove: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
 ) {
     var showMenu by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val item = loadStatusLegendItem(status = load.status)
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                enabled = actionsEnabled,
-                onClick = { showMenu = true },
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    showMenu = true
-                }
-            )
-            .padding(vertical = Spacing.Sm),
-        verticalAlignment = Alignment.CenterVertically
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .combinedClickable(
+                    enabled = actionsEnabled,
+                    onClick = { showMenu = true },
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showMenu = true
+                    },
+                ),
     ) {
-        Text(
-            text = "${load.queueNum}",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium
+        Box(
+            modifier =
+                Modifier
+                    .width(ComponentSize.AccentStripeWidth)
+                    .fillMaxHeight()
+                    .background(item.tint),
         )
 
-        Spacer(modifier = Modifier.width(Spacing.Sm))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Заявка №${load.id}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = load.product?.name ?: "Без наименования",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Spacer(modifier = Modifier.width(Spacing.Sm))
-
-        Text(
-            text = "${load.quality} ${load.terminal?.measure ?: ""}",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium
-        )
-
-        Spacer(modifier = Modifier.width(Spacing.Sm))
-
-        StatusIcon(status = load.status)
-
-        // Видимая кнопка действий: меню доступно не только через long-press.
-        Box {
-            IconButton(
-                onClick = { showMenu = true },
-                enabled = actionsEnabled
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = Spacing.Sm, vertical = Spacing.Sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Позиция в очереди — компактный бейдж.
+            Surface(
+                shape = AppShape.Small,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = AppAlpha.TonalContainer),
+                contentColor = MaterialTheme.colorScheme.primary,
             ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "Действия с заявкой №${load.id}"
+                Text(
+                    text = load.queueNum?.toString() ?: "—",
+                    modifier = Modifier.padding(horizontal = Spacing.Sm, vertical = Spacing.Xs),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
                 )
             }
-            DropdownMenu(
-                expanded = showMenu,
-                onDismissRequest = { showMenu = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Изменить") },
-                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                    enabled = actionsEnabled,
-                    onClick = {
-                        showMenu = false
-                        onEdit()
-                    }
+
+            Spacer(modifier = Modifier.width(Spacing.Sm))
+
+            // Зона A — идентификация заявки.
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = load.product?.name ?: "Без наименования",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Переместить в очереди") },
-                    leadingIcon = { Icon(Icons.Default.SwapVert, contentDescription = null) },
-                    enabled = actionsEnabled && canMove,
-                    onClick = {
-                        showMenu = false
-                        onMove()
-                    }
+                Spacer(modifier = Modifier.height(Spacing.Xs))
+                Text(
+                    text = "Заявка №${load.id} · ${load.quality} ${load.terminal?.measure ?: ""}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Удалить", color = MaterialTheme.colorScheme.error) },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    },
+            }
+
+            Spacer(modifier = Modifier.width(Spacing.Sm))
+
+            // Зона B — состояние заявки.
+            QueueStatusChip(status = load.status, showLabel = showStatusLabel)
+
+            Spacer(modifier = Modifier.width(Spacing.Sm))
+
+            // Зона C — действия на обособленной плашке.
+
+            Box {
+                IconButton(
+                    onClick = { showMenu = true },
                     enabled = actionsEnabled,
-                    onClick = {
-                        showMenu = false
-                        onDelete()
-                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Действия с заявкой №${load.id}",
+                        modifier = Modifier.size(IconSize.Md),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Изменить") },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        enabled = actionsEnabled,
+                        onClick = {
+                            showMenu = false
+                            onEdit()
+                        },
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Переместить в очереди") },
+                        leadingIcon = { Icon(Icons.Default.SwapVert, contentDescription = null) },
+                        enabled = actionsEnabled && canMove,
+                        onClick = {
+                            showMenu = false
+                            onMove()
+                        },
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Удалить", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        enabled = actionsEnabled,
+                        onClick = {
+                            showMenu = false
+                            onDelete()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Chip статуса заявки: иконка на тонированной подложке, опционально с подписью.
+ *
+ * Иконка, цвет и текст берутся из [loadStatusLegendItem] — того же источника,
+ * что использует полоса-акцент и карточка-легенда. Когда подпись скрыта,
+ * её текст переезжает в contentDescription иконки.
+ *
+ * @param status Статус заявки.
+ * @param showLabel Показывать ли текстовую подпись рядом с иконкой.
+ * @param modifier Модификатор контейнера chip.
+ */
+@Composable
+private fun QueueStatusChip(
+    status: LoadStatus,
+    showLabel: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val item = loadStatusLegendItem(status = status)
+
+    Surface(
+        modifier = modifier,
+        shape = AppShape.Medium,
+        color = item.tint.copy(alpha = AppAlpha.TonalContainer),
+        contentColor = item.tint,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.Sm, vertical = Spacing.Xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Xsm),
+        ) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = if (showLabel) null else item.title,
+                modifier = Modifier.size(IconSize.Inline),
+            )
+            if (showLabel) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -577,9 +679,9 @@ private fun LoadRow(
 /**
  * Диалог изменения количества продукции в заявке.
  *
- * Поле количества хранит сырой текст: его можно очистить и ввести дробное
- * значение с любым разделителем; подтверждение блокируется при невалидном
- * значении. Подтверждение доступно и с клавиатуры (ImeAction.Done).
+ * Поле хранит сырой текст: его можно очистить и ввести дробное значение
+ * с любым разделителем; подтверждение блокируется при невалидном значении
+ * и доступно с клавиатуры (ImeAction.Done).
  *
  * @param load Изменяемая заявка.
  * @param onConfirm Колбэк с новым количеством.
@@ -589,7 +691,7 @@ private fun LoadRow(
 private fun EditLoadDialog(
     load: Load,
     onConfirm: (Float) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     var quantityText by rememberSaveable { mutableStateOf(load.quality.toString()) }
     val quantity = quantityText.replace(',', '.').toFloatOrNull()
@@ -605,17 +707,16 @@ private fun EditLoadDialog(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.Smd)) {
                 Text(
                     text = load.product?.name ?: "Без наименования",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
                     text = "Терминал: ${load.terminal?.name ?: "—"}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = quantityText,
                     onValueChange = { input ->
-                        // Разрешаем только цифры и не более одного разделителя
                         if (input.count { it == '.' || it == ',' } <= 1 &&
                             input.all { it.isDigit() || it == '.' || it == ',' }
                         ) {
@@ -625,40 +726,40 @@ private fun EditLoadDialog(
                     label = { Text(if (measure != null) "Количество, $measure" else "Количество") },
                     isError = isError,
                     supportingText = { if (isError) Text("Введите число больше нуля") },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = { if (isValid) quantity?.let(onConfirm) }
-                    ),
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Done,
+                        ),
+                    keyboardActions =
+                        KeyboardActions(
+                            onDone = { if (isValid) quantity?.let(onConfirm) },
+                        ),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    shape = AppShape.Medium,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { quantity?.let(onConfirm) },
-                enabled = isValid
-            ) {
-                Text("Сохранить")
-            }
+                enabled = isValid,
+            ) { Text("Сохранить") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Отмена") }
-        }
+        },
     )
 }
 
 /**
  * Диалог перемещения заявки в очереди её терминала.
  *
- * Валидирует новую позицию на клиенте: целое число от 1 до размера очереди.
- * Кнопка подтверждения недоступна при невалидном значении; подтверждение
- * доступно и с клавиатуры (ImeAction.Done).
+ * Валидирует позицию на клиенте: целое число от 1 до размера очереди.
+ * Кнопка подтверждения недоступна при невалидном значении.
  *
- * @param load Перемещаемая заявка (для заголовка и текущей позиции).
+ * @param load Перемещаемая заявка.
  * @param maxPosition Размер очереди терминала — верхняя граница позиции.
  * @param onConfirm Колбэк с выбранной новой позицией.
  * @param onDismiss Колбэк закрытия диалога без изменений.
@@ -668,7 +769,7 @@ private fun MoveLoadDialog(
     load: Load,
     maxPosition: Int,
     onConfirm: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     var numberText by rememberSaveable { mutableStateOf(load.queueNum?.toString() ?: "1") }
     val number = numberText.toIntOrNull()
@@ -683,40 +784,40 @@ private fun MoveLoadDialog(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.Smd)) {
                 Text(
                     text = "Текущая позиция: ${load.queueNum ?: "—"}",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
                     value = numberText,
                     onValueChange = { input ->
-                        // Разрешаем только цифры; поле можно полностью очистить
                         if (input.all { it.isDigit() }) numberText = input
                     },
                     label = { Text("Новая позиция (1–$maxPosition)") },
                     isError = isError,
                     supportingText = { if (isError) Text("Введите число от 1 до $maxPosition") },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = { if (isValid) number.let(onConfirm) }
-                    ),
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done,
+                        ),
+                    keyboardActions =
+                        KeyboardActions(
+                            onDone = { if (isValid) number?.let(onConfirm) },
+                        ),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    shape = AppShape.Medium,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { number?.let(onConfirm) },
-                enabled = isValid
-            ) {
-                Text("Переместить")
-            }
+                enabled = isValid,
+            ) { Text("Переместить") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Отмена") }
-        }
+        },
     )
 }
 
@@ -731,7 +832,7 @@ private fun MoveLoadDialog(
 private fun ConfirmDeleteLoadDialog(
     loadId: Long,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -745,13 +846,12 @@ private fun ConfirmDeleteLoadDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Отмена") }
-        }
+        },
     )
 }
 
 /**
- * Пустое состояние очереди: иконка, заголовок и пояснение с подсказкой
- * о geste обновления. Заменяет «голый» текст по центру экрана.
+ * Пустое состояние очереди: иконка, заголовок и пояснение с подсказкой о жесте обновления.
  *
  * @param modifier Модификатор контейнера.
  */
@@ -760,23 +860,23 @@ private fun QueueEmptyState(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.padding(Spacing.Lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.Sm)
+        verticalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
         Icon(
             imageVector = Icons.Default.PendingActions,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(IconSize.Xl)
+            modifier = Modifier.size(IconSize.Xl),
         )
         Text(
             text = "Очередь заявок пуста",
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
         )
         Text(
             text = "Новые заявки на отгрузку появятся здесь. Потяните вниз, чтобы обновить.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -792,24 +892,24 @@ private fun QueueEmptyState(modifier: Modifier = Modifier) {
 private fun QueueErrorState(
     message: String,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.padding(Spacing.Lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.Md)
+        verticalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
         Icon(
             imageVector = Icons.Default.Warning,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(IconSize.Xl)
+            modifier = Modifier.size(IconSize.Xl),
         )
         Text(
             text = message,
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Button(onClick = onRetry) { Text("Повторить") }
     }
@@ -818,15 +918,11 @@ private fun QueueErrorState(
 /**
  * Линейный индикатор выполняющейся операции у верхней кромки контейнера.
  *
- * Вынесен в отдельную функцию с приёмником [androidx.compose.foundation.layout.BoxScope]
+ * Вынесен в функцию с приёмником [androidx.compose.foundation.layout.BoxScope]
  * намеренно: внутри вложенных лямбд Column + PullToRefreshBox компилятор разрешает
- * вызов AnimatedVisibility в расширение ColumnScope.AnimatedVisibility и запрещает
- * его вызов с неявным внешним приёмником. В теле этой функции в области видимости
- * только BoxScope, поэтому выбирается базовая перегрузка AnimatedVisibility,
- * а Modifier.align(TopCenter) позиционирует индикатор поверх списка (M3: без скрима
- * и без сдвига контента).
- *
- * Вызывается из контентной лямбды PullToRefreshBox, которая предоставляет BoxScope.
+ * вызов AnimatedVisibility в расширение ColumnScope. В теле этой функции в области
+ * видимости только BoxScope, поэтому выбирается базовая перегрузка,
+ * а Modifier.align(TopCenter) позиционирует индикатор поверх списка без скрима.
  *
  * @param visible true — операция выполняется, индикатор показывается.
  */
@@ -836,23 +932,23 @@ private fun BoxScope.QueueProcessingIndicator(visible: Boolean) {
         visible = visible,
         enter = fadeIn(),
         exit = fadeOut(),
-        modifier = Modifier.align(Alignment.TopCenter)
+        modifier = Modifier.align(Alignment.TopCenter),
     ) {
         LinearProgressIndicator(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { contentDescription = "Выполняется операция с заявкой" }
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = "Выполняется операция с заявкой" },
         )
     }
 }
 
 /**
- * Визуальные обозначения статусов заявки.
+ * Визуальное обозначение статуса заявки для карточки заявки (LoadCardDialog).
  *
- * Иконка, цвет и подпись берутся из [com.example.myapplication.presentation.ui.load.loadStatusLegendItem] — единого
- * источника для иконок списка и карточки-легенды.
- * contentDescription — человекочитаемая подпись статуса (не enum.name),
- * чтобы TalkBack озвучивал «В очереди», а не «IN_QUEUE».
+ * Иконка, цвет и подпись берутся из [loadStatusLegendItem] — единого источника
+ * для иконок списка и карточки-легенды. contentDescription — человекочитаемая
+ * подпись статуса, чтобы TalkBack озвучивал «В очереди», а не «IN_QUEUE».
  *
  * @param status Статус заявки ([LoadStatus]).
  */
@@ -864,6 +960,6 @@ fun StatusIcon(status: LoadStatus) {
         imageVector = item.icon,
         contentDescription = item.title,
         tint = item.tint,
-        modifier = Modifier.size(IconSize.Md)
+        modifier = Modifier.size(IconSize.Md),
     )
 }

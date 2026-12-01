@@ -45,4 +45,10 @@ object ComponentSize {
 
     /** Толщина рамки поля выбора даты (PickerFieldButton). */
     val BorderWidth = 1.dp
+
+    /**
+     * Ширина цветной полосы-акцента слева от карточки списка.
+     * Читается периферийным зрением и не крадёт ширину у контента (BucketList).
+     */
+    val AccentStripeWidth = 4.dp
 }
