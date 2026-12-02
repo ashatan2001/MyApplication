@@ -16,7 +16,6 @@ import com.example.domain.model.BucketStatus
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
 
-
 /**
  * Варианты фильтрации по заполненности телеги.
  *
@@ -40,13 +39,19 @@ enum class FullnessFilter(val title: String) {
  * поэтому не влияют на сетевой опрос и сохраняют позицию скролла
  * и раскрытые карточки.
  *
- * @property selectedStatuses Набор статусов, которые должны отображаться.
+ * Семантика фильтра по статусам — «показать выбранное», а не «скрыть лишнее»:
+ * пустой набор [selectedStatuses] означает «фильтр выключен, показываются все телеги»,
+ * непустой — в список попадают только телеги, у которых есть хотя бы один
+ * из выбранных статусов.
+ *
+ * @property selectedStatuses Набор статусов, по которым сужается список;
+ * пустой набор — фильтрация по статусам не выполняется.
  * @property fullnessFilter Фильтр по заполненности.
  * @property hideUnderRepair Флаг принудительного скрытия телег на ремонте
- *   (работает даже если статус выбран в списке).
+ * (работает независимо от [selectedStatuses]).
  */
 data class BucketFilterState(
-    val selectedStatuses: Set<BucketStatus> = ALL_STATUSES,
+    val selectedStatuses: Set<BucketStatus> = emptySet(),
     val fullnessFilter: FullnessFilter = FullnessFilter.ALL,
     val hideUnderRepair: Boolean = false
 ) {
@@ -56,17 +61,18 @@ data class BucketFilterState(
      * Используется для подсветки кнопки «Фильтр» при активных фильтрах.
      */
     val isDefault: Boolean
-        get() = selectedStatuses == ALL_STATUSES &&
+        get() = selectedStatuses.isEmpty() &&
                 fullnessFilter == FullnessFilter.ALL &&
                 !hideUnderRepair
 
     /**
      * Применяет фильтры к списку телег.
      *
-     * Логика по статусам: телега попадает в выборку, если хотя бы один из её
-     * активных статусов присутствует в [selectedStatuses] (OR-логика).
-     * Это соответствует семантике битовой маски — пользователь видит все телеги,
-     * обладающие интересующим его свойством.
+     * Логика по статусам: если [selectedStatuses] пуст, ограничение не применяется
+     * и проходят все телеги; иначе телега попадает в выборку, только если хотя бы один
+     * из её активных статусов присутствует в [selectedStatuses] (OR-логика по выбранным
+     * статусам). Это соответствует семантике битовой маски — пользователь видит все
+     * телеги, обладающие интересующим его свойством.
      *
      * Фильтр «Скрывать ремонт» имеет приоритет и работает независимо от [selectedStatuses].
      *
@@ -74,14 +80,15 @@ data class BucketFilterState(
      * @return Отфильтрованный список.
      */
     fun apply(buckets: List<Bucket>): List<Bucket> = buckets.filter { bucket ->
-        val hasMatchingStatus = bucket.statuses.any { it in selectedStatuses }
+        val statusMatch = selectedStatuses.isEmpty() ||
+                bucket.statuses.any { it in selectedStatuses }
         val fullnessMatch = when (fullnessFilter) {
             FullnessFilter.ALL -> true
             FullnessFilter.FULL -> bucket.isFull
             FullnessFilter.EMPTY -> !bucket.isFull
         }
         val repairMatch = !(hideUnderRepair && bucket.hasStatus(BucketStatus.UNDER_REPAIR))
-        hasMatchingStatus && fullnessMatch && repairMatch
+        statusMatch && fullnessMatch && repairMatch
     }
 
     companion object {
@@ -89,17 +96,23 @@ data class BucketFilterState(
         val ALL_STATUSES: Set<BucketStatus> =
             BucketStatus.entries.filter { it != BucketStatus.UNKNOWN }.toSet()
 
-        /** Дефолтное состояние: все статусы включены, заполненность любая, ремонт не скрывается. */
+        /**
+         * Дефолтное состояние: статусы не выбраны (показываются все телеги),
+         * заполненность любая, ремонт не скрывается.
+         */
         val Default: BucketFilterState = BucketFilterState()
     }
 }
 
 /**
  * Saver для сохранения состояния фильтров при смене конфигурации и смерти процесса.
- *
  * Сериализует enum-значения как строки, чтобы не зависеть от порядка ordinal.
- * Пустой набор статусов сохраняется как есть: если пользователь снял все галочки,
- * после восстановления он увидит тот же пустой результат, а не сброс к «все статусы».
+ * Пустой набор статусов сохраняется как есть: он означает «фильтр выключен».
+ *
+ * Миграция со старой модели: ранее дефолтом был полный набор статусов
+ * («выбраны все»), теперь это пустой набор. Если из Bundle приходит набор,
+ * равный [BucketFilterState.ALL_STATUSES], он схлопывается в пустой —
+ * результат фильтрации тот же, а кнопка «Фильтр» не подсвечивается как активная.
  *
  * Восстановление построено на безопасных приведениях (`as?` со звёздной проекцией):
  * данные приходят из Bundle и могут быть повреждены или иметь формат прежней версии
@@ -120,10 +133,12 @@ internal val BucketFilterStateSaver: Saver<BucketFilterState, Any> = Saver(
         val list = saved as? List<*>
 
         // Статусы: сверяем имена напрямую с Any? — приведение к String не нужно.
+        // Полный набор — наследие старой модели «все выбраны» — нормализуем в пустой.
         val statuses = (list?.getOrNull(0) as? List<*>)
             ?.mapNotNull { name -> BucketStatus.entries.find { it.name == name } }
             ?.toSet()
-            ?: BucketFilterState.ALL_STATUSES
+            ?.let { if (it == BucketFilterState.ALL_STATUSES) emptySet() else it }
+            ?: emptySet()
 
         val fullness = FullnessFilter.entries.find { it.name == list?.getOrNull(1) }
             ?: FullnessFilter.ALL
@@ -140,7 +155,6 @@ internal val BucketFilterStateSaver: Saver<BucketFilterState, Any> = Saver(
 
 /**
  * Кнопка открытия карточки фильтров.
- *
  * При наличии активных фильтров (отличных от дефолтных) иконка и текст
  * окрашиваются в primary-цвет, чтобы пользователь видел, что список отфильтрован.
  *
@@ -159,7 +173,6 @@ internal fun BucketFilterButton(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-
     TextButton(onClick = onClick, modifier = modifier) {
         Icon(
             imageVector = Icons.Default.FilterAlt,
@@ -174,13 +187,13 @@ internal fun BucketFilterButton(
 
 /**
  * Карточка-диалог настройки фильтров списка телег.
- *
  * Содержит три секции:
- * 1. Заполненность — мультивыбор через FilterChip (используется как single-select).
+ * 1. Заполненность — single-select через FilterChip.
  * 2. Скрытие телег на ремонте — переключатель Switch.
- * 3. Статусы — мультивыбор FilterChip с иконками и цветами из легенды.
- *
- * Сброс возвращает состояние к дефолтному (все статусы включены, заполненность любая,
+ * 3. Статусы — мультивыбор FilterChip с иконками и цветами из легенды:
+ *    выбранные статусы сужают список до телег, у которых есть хотя бы один из них;
+ *    если не выбран ни один — показываются все телеги.
+ * Сброс возвращает состояние к дефолтному (статусы не выбраны, заполненность любая,
  * ремонт не скрывается). Изменения применяются мгновенно, кнопка «Применить» просто
  * закрывает диалог.
  *
@@ -247,38 +260,50 @@ internal fun BucketFilterDialog(
 
                 HorizontalDivider()
 
-                // 3. Статусы (UNKNOWN не предлагается к выбору)
-                Text(
-                    text = "Статусы",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.Xs)
-                ) {
-                    BucketFilterState.ALL_STATUSES.forEach { status ->
-                        val item = bucketStatusLegendItem(status)
-                        FilterChip(
-                            selected = status in state.selectedStatuses,
-                            onClick = {
-                                val newStatuses = if (status in state.selectedStatuses) {
-                                    state.selectedStatuses - status
-                                } else {
-                                    state.selectedStatuses + status
+                // 3. Статусы (UNKNOWN не предлагается к выбору): выбор сужает список
+                // до телег с выбранными статусами, пустой выбор показывает все телеги.
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
+                    Text(
+                        text = "Статусы",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (state.selectedStatuses.isEmpty()) {
+                            "Ничего не выбрано — показываются все телеги"
+                        } else {
+                            "Показываются телеги с выбранными статусами"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.Xs)
+                    ) {
+                        BucketFilterState.ALL_STATUSES.forEach { status ->
+                            val item = bucketStatusLegendItem(status)
+                            FilterChip(
+                                selected = status in state.selectedStatuses,
+                                onClick = {
+                                    val newStatuses = if (status in state.selectedStatuses) {
+                                        state.selectedStatuses - status
+                                    } else {
+                                        state.selectedStatuses + status
+                                    }
+                                    onStateChange(state.copy(selectedStatuses = newStatuses))
+                                },
+                                label = { Text(item.title) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = null,
+                                        tint = item.tint,
+                                        modifier = Modifier.size(IconSize.Sm)
+                                    )
                                 }
-                                onStateChange(state.copy(selectedStatuses = newStatuses))
-                            },
-                            label = { Text(item.title) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = null,
-                                    tint = item.tint,
-                                    modifier = Modifier.size(IconSize.Sm)
-                                )
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }

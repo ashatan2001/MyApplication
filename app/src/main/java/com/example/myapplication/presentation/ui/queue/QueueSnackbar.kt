@@ -1,4 +1,4 @@
-package com.example.myapplication.presentation.ui
+package com.example.myapplication.presentation.ui.queue
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable

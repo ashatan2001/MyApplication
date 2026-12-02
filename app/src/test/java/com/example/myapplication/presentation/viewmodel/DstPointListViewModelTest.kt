@@ -8,12 +8,15 @@ import com.example.domain.model.BucketStatus
 import com.example.domain.model.DstPoint
 import com.example.domain.usecase.GetBucketListUseCase
 import com.example.domain.usecase.GetDstPointListUseCase
+import com.example.domain.usecase.OpenBucketUseCase
 import com.example.domain.util.CustomResult
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -40,6 +43,7 @@ class DstPointListViewModelTest {
 
     private lateinit var dstUseCase: GetDstPointListUseCase
     private lateinit var bucketUseCase: GetBucketListUseCase
+    private lateinit var openUseCase: OpenBucketUseCase
     private lateinit var authBus: AuthEventBus
 
     /** Текущий «ответ сервера», меняется между шагами сценария. */
@@ -56,10 +60,13 @@ class DstPointListViewModelTest {
         dstUseCase = mockk()
         bucketUseCase = mockk()
         authBus = mockk()
+        openUseCase = mockk()
         coEvery { dstUseCase() } returns CustomResult.Success(points)
         coEvery { bucketUseCase() } coAnswers { fetchCount++; bucketResponse }
         every { authBus.logoutEvents } returns MutableSharedFlow()
+        coEvery { openUseCase(any()) } returns CustomResult.Success(Unit)
     }
+
 
     @After
     fun tearDown() {
@@ -188,11 +195,47 @@ class DstPointListViewModelTest {
 
         advanceTimeBy(120_000L); runCurrent()
         assertEquals("После фатальной ошибки запросы прекращаются", afterFatal, fetchCount)
+
+        /** Успешная разгрузка: событие ShowMessage без ошибки, блокировка снята. */
+        @Test
+        fun unloadBucket_success_emitsShowMessage() = runTest {
+            bucketResponse = CustomResult.Success(listOf(bucket(7, zone = 1)))
+            val model = createViewModel()
+            val events = collectEvents(model)
+            model.startBucketMonitoring()
+            advanceTimeBy(60_000L); runCurrent()
+
+            model.unloadBucket(7)
+            runCurrent()
+
+            val event = events.last() as DstPointListEvent.ShowMessage
+            assertFalse(event.isError)
+            assertTrue(model.actionsInProgress.value.isEmpty())
+            coVerify(exactly = 1) { openUseCase(7) }
+        }
+
+        /** Двойной тап: пока команда выполняется, повторный вызов игнорируется. */
+        @Test
+        fun unloadBucket_doubleTap_sendsSingleCommand() = runTest {
+            bucketResponse = CustomResult.Success(listOf(bucket(7, zone = 1)))
+            coEvery { openUseCase(7) } coAnswers { delay(1_000); CustomResult.Success(Unit) }
+            val model = createViewModel()
+            model.startBucketMonitoring()
+            advanceTimeBy(60_000L); runCurrent()
+
+            model.unloadBucket(7)
+            runCurrent()
+            model.unloadBucket(7) // повторное нажатие до завершения первой команды
+            advanceTimeBy(2_000L); runCurrent()
+
+            coVerify(exactly = 1) { openUseCase(7) }
+        }
     }
 
     /** Создаёт ViewModel с подменёнными зависимостями и запоминает её для tearDown. */
     private fun createViewModel(): DstPointListViewModel =
-        DstPointListViewModel(dstUseCase, bucketUseCase, authBus).also { vm = it }
+        DstPointListViewModel(dstUseCase, bucketUseCase,
+            openUseCase, authBus).also { vm = it }
 
     /** Собирает одноразовые события в список на фоне тестового планировщика. */
     private fun TestScope.collectEvents(model: DstPointListViewModel): MutableList<DstPointListEvent> {

@@ -1,4 +1,4 @@
-package com.example.myapplication.presentation.ui
+package com.example.myapplication.presentation.ui.queue
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
@@ -14,6 +14,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.model.Load
 import com.example.domain.model.Terminal
+import com.example.myapplication.presentation.ui.StatusLegendButton
+import com.example.myapplication.presentation.ui.StatusLegendDialog
 import com.example.myapplication.presentation.ui.load.loadStatusLegendSections
 import com.example.myapplication.presentation.util.Spacing
 import com.example.myapplication.presentation.viewmodel.QueueEvent
@@ -78,15 +80,17 @@ fun QueueScreen(viewModel: QueueViewModel = hiltViewModel()) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
         ) {
             // Кнопки управления представлением списка.
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.Md, vertical = Spacing.Xs),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.Md, vertical = Spacing.Xs),
                 horizontalArrangement = Arrangement.End,
             ) {
                 StatusLegendButton(onClick = { showStatusLegend = true })
@@ -95,15 +99,17 @@ fun QueueScreen(viewModel: QueueViewModel = hiltViewModel()) {
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
                 onRefresh = { if (!isProcessing) viewModel.loadQueue() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
             ) {
-                val displayLoads = when (state) {
-                    is QueueUiState.Success -> state.loadsByTerminal
-                    is QueueUiState.Loading -> cachedLoads
-                    is QueueUiState.Error -> null
-                }
+                val displayLoads =
+                    when (state) {
+                        is QueueUiState.Success -> state.loadsByTerminal
+                        is QueueUiState.Loading -> cachedLoads
+                        is QueueUiState.Error -> null
+                    }
                 when {
                     state is QueueUiState.Error -> {
                         QueueErrorState(
@@ -112,16 +118,19 @@ fun QueueScreen(viewModel: QueueViewModel = hiltViewModel()) {
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
+
                     displayLoads == null -> {
                         CircularProgressIndicator(
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
+
                     displayLoads.isEmpty() -> {
                         QueueEmptyState(
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
+
                     else -> {
                         TerminalGroupedList(
                             loadsByTerminal = displayLoads,

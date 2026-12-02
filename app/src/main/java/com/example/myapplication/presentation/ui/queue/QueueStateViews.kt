@@ -1,4 +1,4 @@
-package com.example.myapplication.presentation.ui
+package com.example.myapplication.presentation.ui.queue
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn

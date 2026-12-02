@@ -33,4 +33,7 @@ object AppAlpha {
      * содержимого, не перетягивая внимание (плашка «Разгрузка»).
      */
     const val PanelContainer = 0.6f
+
+    /** Прозрачность подсветки строки: фон не мешает читать текст. */
+    const val ArrivalHightlight = 0.2f
 }

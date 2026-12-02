@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.example.domain.model.Load
-import com.example.myapplication.presentation.ui.StatusIcon
+import com.example.myapplication.presentation.ui.queue.StatusIcon
 import com.example.myapplication.presentation.util.DateTimeFormatters
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing

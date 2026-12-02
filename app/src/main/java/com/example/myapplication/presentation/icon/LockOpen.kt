@@ -1,47 +1,90 @@
 package com.example.myapplication.presentation.icon
 
-import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-/**
- * Иконка «Открытый замок» (LockOpen) — стиль Material Symbols.
- *
- * Замок с открытой дужкой, направленной вправо. Сетка 24×24dp, сплошная заливка.
- * Цвет — Color.Black, реальный tint задаётся через Icon (Material 3).
- */
-val LockOpen: ImageVector by lazy {
-    ImageVector
-        .Builder(
-            name = "LockOpen",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            addPath(
-                pathData =
-                    addPathNodes(
-                        "M6 20H18V10H6V20ZM13.41 16.41Q14 15.83 14 15Q14 14.18 13.41 13.59" +
-                            "Q12.83 13 12 13Q11.18 13 10.59 13.59Q10 14.18 10 15" +
-                            "Q10 15.83 10.59 16.41Q11.18 17 12 17Q12.83 17 13.41 16.41Z" +
-                            "M6 22Q5.18 22 4.59 21.41Q4 20.83 4 20V10" +
-                            "Q4 9.17 4.59 8.59Q5.18 8 6 8H13V6" +
-                            "Q13 3.92 14.46 2.46Q15.92 1 18 1Q20.08 1 21.54 2.46Q23 3.92 23 6H21" +
-                            "Q21 4.75 20.13 3.88Q19.25 3 18 3Q16.75 3 15.88 3.88Q15 4.75 15 6V8H18" +
-                            "Q18.82 8 19.41 8.59Q20 9.17 20 10V20" +
-                            "Q20 20.83 19.41 21.41Q18.82 22 18 22H6Z",
-                    ),
-                fill = SolidColor(Color.Black),
-                fillAlpha = 1f,
-                stroke = null,
-                strokeAlpha = 1f,
-                strokeLineWidth = 1f,
-                strokeLineCap = StrokeCap.Butt,
-                strokeLineJoin = StrokeJoin.Bevel,
-                strokeLineMiter = 1f,
-                pathFillType = PathFillType.NonZero,
+@Suppress("CheckReturnValue")
+public val lock_open_right: ImageVector
+    get() {
+        if (_lock_open_right != null) {
+            return _lock_open_right!!
+        }
+        _lock_open_right =
+            ImageVector.Builder(
+                name = "lock_open_right",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
             )
-        }.build()
-}
+                .apply {
+                    path(
+                        fill = SolidColor(Color.Black),
+                        fillAlpha = 1f,
+                        stroke = null,
+                        strokeAlpha = 1f,
+                        strokeLineWidth = 1f,
+                        strokeLineCap = StrokeCap.Butt,
+                        strokeLineJoin = StrokeJoin.Bevel,
+                        strokeLineMiter = 1f,
+                        pathFillType = PathFillType.Companion.NonZero,
+                    ) {
+                        moveTo(6f, 20f)
+                        horizontalLineTo(18f)
+                        verticalLineTo(10f)
+                        horizontalLineTo(6f)
+                        verticalLineTo(20f)
+                        close()
+                        moveToRelative(7.41f, -3.59f)
+                        quadTo(14f, 15.83f, 14f, 15f)
+                        reflectiveQuadTo(13.41f, 13.59f)
+                        reflectiveQuadTo(12f, 13f)
+                        reflectiveQuadToRelative(-1.41f, 0.59f)
+                        quadTo(10f, 14.18f, 10f, 15f)
+                        reflectiveQuadToRelative(0.59f, 1.41f)
+                        reflectiveQuadTo(12f, 17f)
+                        reflectiveQuadToRelative(1.41f, -0.59f)
+                        close()
+                        moveTo(6f, 20f)
+                        verticalLineTo(10f)
+                        verticalLineTo(20f)
+                        close()
+                        moveToRelative(0f, 2f)
+                        quadTo(5.18f, 22f, 4.59f, 21.41f)
+                        reflectiveQuadTo(4f, 20f)
+                        verticalLineTo(10f)
+                        quadTo(4f, 9.17f, 4.59f, 8.59f)
+                        reflectiveQuadTo(6f, 8f)
+                        horizontalLineToRelative(7f)
+                        verticalLineTo(6f)
+                        quadTo(13f, 3.92f, 14.46f, 2.46f)
+                        reflectiveQuadTo(18f, 1f)
+                        reflectiveQuadToRelative(3.54f, 1.46f)
+                        reflectiveQuadTo(23f, 6f)
+                        horizontalLineTo(21f)
+                        quadTo(21f, 4.75f, 20.13f, 3.88f)
+                        reflectiveQuadTo(18f, 3f)
+                        reflectiveQuadTo(15.88f, 3.88f)
+                        reflectiveQuadTo(15f, 6f)
+                        verticalLineTo(8f)
+                        horizontalLineToRelative(3f)
+                        quadToRelative(0.82f, 0f, 1.41f, 0.59f)
+                        reflectiveQuadTo(20f, 10f)
+                        verticalLineTo(20f)
+                        quadToRelative(0f, 0.82f, -0.59f, 1.41f)
+                        reflectiveQuadTo(18f, 22f)
+                        horizontalLineTo(6f)
+                        close()
+                    }
+                }
+                .build()
+        return _lock_open_right!!
+    }
+
+private var _lock_open_right: ImageVector? = null

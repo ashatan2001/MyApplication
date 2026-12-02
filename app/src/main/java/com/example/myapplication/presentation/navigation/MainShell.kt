@@ -27,6 +27,7 @@ import com.example.myapplication.presentation.icon.Bucket.Bucket
 import com.example.myapplication.presentation.ui.*
 import com.example.myapplication.presentation.ui.archive.ArchiveScreen
 import com.example.myapplication.presentation.ui.bucket.BucketScreen
+import com.example.myapplication.presentation.ui.queue.QueueScreen
 import com.example.myapplication.presentation.util.LayoutSize.NavigationRailWidth
 import com.example.myapplication.presentation.util.WindowSize
 import com.example.myapplication.presentation.util.rememberWindowSize

@@ -27,20 +27,11 @@ import com.example.myapplication.presentation.util.*
 import kotlinx.coroutines.launch
 
 /**
- * Доля ширины центральной зоны статусов на широких экранах (MEDIUM/EXPANDED).
- *
- * Зона статусов шире боковых (вес 1f каждая), чтобы chip с текстом
- * («Ожидает загрузки») помещался без обрезки; равенство весов левой и правой
- * зон удерживает её по центру шапки.
- */
-private const val STATUS_ZONE_WEIGHT = 1.4f
-
-/**
  * Список бетоновозных телег с возможностью раскрытия деталей и автоматической прокруткой.
  *
  * @param buckets Список моделей телег (уже отфильтрованный).
  * @param actionsInProgress Коды телег с выполняющейся командой разгрузки:
- *   их иконки управления блокируются до завершения команды.
+ *                          их иконки управления блокируются до завершения команды.
  * @param onLoadClick Колбэк клика по номеру заявки (открытие карточки заявки).
  * @param onOpenBucketClick Колбэк команды начала разгрузки телеги.
  * @param onCloseBucketClick Колбэк команды завершения разгрузки телеги.
@@ -114,18 +105,20 @@ private fun BucketItem(
     val statusItem = bucketStatusLegendItem(bucket.primaryStatus)
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
         elevation = CardDefaults.cardElevation(defaultElevation = AppElevation.Card),
     ) {
         Row(modifier = Modifier.height(IntrinsicSize.Min)) {
             // Полоса-акцент: семантика приоритетного статуса (движение/разгрузка/нет связи/ремонт).
             Box(
-                modifier = Modifier
-                    .width(ComponentSize.AccentStripeWidth)
-                    .fillMaxHeight()
-                    .background(statusItem.tint)
+                modifier =
+                    Modifier
+                        .width(ComponentSize.AccentStripeWidth)
+                        .fillMaxHeight()
+                        .background(statusItem.tint),
             )
 
             Column(modifier = Modifier.weight(1f)) {
@@ -161,15 +154,16 @@ private fun BucketItem(
 /**
  * Шапка карточки телеги: зоны A (идентификация), B (статусы), C (действия) и шеврон.
  *
- * Раскладка зависит от класса ширины окна:
- * - [WindowSize.COMPACT] — плотная цепочка: зона A забирает всё свободное место,
- *   зоны B и C занимают ширину по контенту; текстовые подписи статусов скрыты,
- *   чтобы имя телеги не обрезалось на узком экране;
- * - [WindowSize.MEDIUM] и [WindowSize.EXPANDED] — три взвешенные колонки:
- *   равенство весов A и C удерживает зону B ровно посередине шапки независимо
- *   от того, показан ли блок «Разгрузка».
+ * [WindowSize.COMPACT] — плотная цепочка: зона A забирает всё свободное место,
+ * зоны B и C занимают ширину по контенту, подписи статусов скрыты.
  *
- * Шеврон раскрытия в обоих режимах остаётся крайним справа.
+ * [WindowSize.MEDIUM] и [WindowSize.EXPANDED] — строка делится на две равные
+ * половины (вес 1f каждая). Зона A занимает левую половину, зона B — первый
+ * элемент правой, поэтому её левый край приходится ровно на 50% ширины строки:
+ * горизонтальный padding шапки симметричен и середину не смещает.
+ * Зазор между A и B задан end-padding'ом левой половины, а не Spacer'ом между
+ * зонами — внешний Spacer сдвинул бы границу половин вправо.
+ * Зона C и шеврон прижаты к правому краю правой половины.
  *
  * @param bucket Модель бетоновозной телеги.
  * @param isExpanded Раскрыта ли карточка (для подписи шеврона).
@@ -191,8 +185,6 @@ private fun BucketHeader(
     onOpenBucketClick: (Int) -> Unit,
     onCloseBucketClick: (Int) -> Unit,
 ) {
-    val compact = windowSize == WindowSize.COMPACT
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -203,20 +195,15 @@ private fun BucketHeader(
             .padding(Spacing.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Зона A — идентификация: в обоих режимах забирает свободную ширину.
-        BucketIdentity(
-            bucket = bucket,
-            modifier = Modifier.weight(1f),
-        )
-
-        Spacer(modifier = Modifier.width(Spacing.Sm))
-
-        if (compact) {
-            // Телефон: статусы и действия по контенту, без текстовых подписей.
-            BucketStatuses(bucket = bucket, showLabels = false)
-
+        if (windowSize == WindowSize.COMPACT) {
+            // Телефон: прежнее поведение — A забирает свободное место, B и C по контенту.
+            BucketIdentity(
+                bucket = bucket,
+                modifier = Modifier.weight(1f),
+            )
             Spacer(modifier = Modifier.width(Spacing.Sm))
-
+            BucketStatuses(bucket = bucket, showLabels = false)
+            Spacer(modifier = Modifier.width(Spacing.Sm))
             BucketActions(
                 bucket = bucket,
                 isActionInProgress = isActionInProgress,
@@ -224,22 +211,31 @@ private fun BucketHeader(
                 onOpenBucketClick = onOpenBucketClick,
                 onCloseBucketClick = onCloseBucketClick,
             )
-        } else {
-            // Планшет: зона B — центральная колонка фиксированной доли ширины.
-            Box(
-                modifier = Modifier.weight(STATUS_ZONE_WEIGHT),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                BucketStatuses(bucket = bucket, showLabels = true)
-            }
-
             Spacer(modifier = Modifier.width(Spacing.Sm))
-
-            // Зона C того же веса, что и A — удерживает зону B по центру.
-            Box(
-                modifier = Modifier.weight(0.3f),
-                contentAlignment = Alignment.CenterEnd,
+            ExpandChevron(isExpanded = isExpanded, rotation = rotation)
+        } else {
+            // Левая половина (0–50%): зона A. Зазор до B — внутри половины,
+            // чтобы граница 50% оставалась нетронутой.
+            BucketIdentity(
+                bucket = bucket,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = Spacing.Sm),
+            )
+            // Правая половина (50–100%): её левый край — ровно середина строки.
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Зона B стартует точно на 50%. Box с весом отдаёт ей всё
+                // свободное место половины: длинный chip эллипсизируется,
+                // но не выдавливает зону C и шеврон за край.
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    BucketStatuses(bucket = bucket, showLabels = true)
+                }
                 BucketActions(
                     bucket = bucket,
                     isActionInProgress = isActionInProgress,
@@ -247,21 +243,33 @@ private fun BucketHeader(
                     onOpenBucketClick = onOpenBucketClick,
                     onCloseBucketClick = onCloseBucketClick,
                 )
+                Spacer(modifier = Modifier.width(Spacing.Sm))
+                ExpandChevron(isExpanded = isExpanded, rotation = rotation)
             }
         }
-
-        Spacer(modifier = Modifier.width(Spacing.Sm))
-
-        // Единая точка входа в детали — всегда крайний справа.
-        Icon(
-            imageVector = Icons.Filled.KeyboardArrowDown,
-            contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
-            modifier = Modifier
-                .size(IconSize.Md)
-                .rotate(rotation),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
+}
+
+/**
+ * Шеврон раскрытия карточки — единая точка входа в детали, всегда крайний справа.
+ * Вынесен в отдельный composable, чтобы не дублировать его в compact- и wide-ветках.
+ *
+ * @param isExpanded Раскрыта ли карточка (для contentDescription).
+ * @param rotation Текущий угол поворота из анимации.
+ */
+@Composable
+private fun ExpandChevron(
+    isExpanded: Boolean,
+    rotation: Float,
+) {
+    Icon(
+        imageVector = Icons.Filled.KeyboardArrowDown,
+        contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
+        modifier = Modifier
+            .size(IconSize.Md)
+            .rotate(rotation),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /**
@@ -481,16 +489,16 @@ private fun UnloadingControls(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
             ) {
                 UnloadingActionIcon(
-                    imageVector = Icons.Default.LockOpen,
+                    imageVector = Icons.Filled.LockOpen,
                     contentDescription = "Начать разгрузку",
-                    tint = if (enabled) MaterialTheme.colorScheme.primary else disabledTint,
+                    tint = if (enabled) StatusColors.Green else disabledTint,
                     enabled = enabled,
                     onClick = onOpenClick,
                 )
                 UnloadingActionIcon(
-                    imageVector = Icons.Default.Lock,
+                    imageVector = Icons.Filled.Lock,
                     contentDescription = "Завершить разгрузку",
-                    tint = if (enabled) MaterialTheme.colorScheme.error else disabledTint,
+                    tint = if (enabled) StatusColors.Red else disabledTint,
                     enabled = enabled,
                     onClick = onCloseClick,
                 )
@@ -523,14 +531,15 @@ private fun UnloadingActionIcon(
         imageVector = imageVector,
         contentDescription = contentDescription,
         tint = tint,
-        modifier = Modifier
-            .size(IconSize.Md)
-            .then(
-                if (enabled) {
-                    Modifier.clickable(onClickLabel = contentDescription, onClick = onClick)
-                } else {
-                    Modifier
-                }
-            ),
+        modifier =
+            Modifier
+                .size(IconSize.Md)
+                .then(
+                    if (enabled) {
+                        Modifier.clickable(onClickLabel = contentDescription, onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                ),
     )
 }

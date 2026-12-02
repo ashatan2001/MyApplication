@@ -4,12 +4,14 @@ import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.domain.event.AuthEventBus
+import com.example.domain.exception.AppException
 import com.example.domain.exception.NetworkConnectionException
 import com.example.domain.exception.SessionExpiredDomainException
 import com.example.domain.model.Bucket
 import com.example.domain.model.DstPoint
 import com.example.domain.usecase.GetBucketListUseCase
 import com.example.domain.usecase.GetDstPointListUseCase
+import com.example.domain.usecase.OpenBucketUseCase
 import com.example.domain.util.CustomResult
 import com.example.domain.util.SmartPoller
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,7 +41,7 @@ sealed class DstPointListUiState {
 /**
  * Одноразовые события экрана списка точек выгрузки.
  *
- * Доставляются через [Channel], чтобы уведомление о прибытии телеги
+ * Доставляются через [Channel], чтобы уведомление о прибытии или разгрузки телеги
  * показывалось ровно один раз и не воспроизводилось при рекомпозиции
  * или переподписке (в отличие от StateFlow).
  */
@@ -56,6 +58,16 @@ sealed interface DstPointListEvent {
         val bucketName: String,
         val zoneName: String
     ) : DstPointListEvent
+
+    /**
+     * Показывает Snackbar с результатом команды начала разгрузки.
+     *
+     * @property message Текст сообщения для пользователя.
+     * @property isError true — команда не отправлена (ошибка сети/сервера),
+     *   false — команда успешно отправлена.
+     */
+    data class ShowMessage(val message: String, val isError: Boolean = false) : DstPointListEvent
+
 }
 
 /**
@@ -78,6 +90,7 @@ sealed interface DstPointListEvent {
 class DstPointListViewModel @Inject constructor(
     private val getDstPointListUseCase: GetDstPointListUseCase,
     private val getBucketListUseCase: GetBucketListUseCase,
+    private val openBucketUseCase: OpenBucketUseCase,
     private val authEventBus: AuthEventBus
 ) : ViewModel() {
 
@@ -94,6 +107,16 @@ class DstPointListViewModel @Inject constructor(
      * Если на одной точке несколько телег, выбирается прибывшая раньше всех.
      */
     val arrivedBuckets: StateFlow<Map<Int, Bucket>> = _arrivedBuckets.asStateFlow()
+
+    private val _actionsInProgress = MutableStateFlow<Set<Int>>(emptySet())
+
+    /**
+     * Коды телег, для которых сейчас выполняется команда начала разгрузки.
+     *
+     * UI блокирует кнопку «Выгрузить» у этих телег, чтобы двойной тап
+     * не отправил команду повторно.
+     */
+    val actionsInProgress: StateFlow<Set<Int>> = _actionsInProgress.asStateFlow()
 
     private val _events = Channel<DstPointListEvent>(Channel.BUFFERED)
 
@@ -125,6 +148,7 @@ class DstPointListViewModel @Inject constructor(
                 Timber.d("Получено событие выхода, сброс состояния на Loading")
                 bucketPoller.stop()
                 resetArrivalTracking()
+                _actionsInProgress.value = emptySet()
                 _uiState.value = DstPointListUiState.Loading
             }
         }
@@ -165,6 +189,76 @@ class DstPointListViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Отправляет команду начала разгрузки прибывшей телеги (кнопка «Выгрузить»).
+     *
+     * Повторный вызов для той же телеги, пока команда выполняется, игнорируется
+     * ([actionsInProgress]). Результат доставляется одноразовым событием
+     * [DstPointListEvent.ShowMessage] (Snackbar), после успеха карта прибывших
+     * телег тихо обновляется тем же обработчиком, что и поллер, — без спиннера.
+     *
+     * @param bucketId Код бетоновозной телеги ([Bucket.id], не код заявки loadId).
+     */
+    fun unloadBucket(bucketId: Int) {
+        if (bucketId in _actionsInProgress.value) return
+        _actionsInProgress.value += bucketId
+        viewModelScope.launch {
+            try {
+                when (val result = openBucketUseCase(bucketId)) {
+                    is CustomResult.Success -> {
+                        Timber.d("Команда начала разгрузки телеги $bucketId успешно отправлена")
+                        _events.trySend(
+                            DstPointListEvent.ShowMessage(
+                                message = "«${resolveBucketName(bucketId)}»: команда начала разгрузки отправлена"
+                            )
+                        )
+                        // Тихое обновление карты телег: без сброса списка точек в Loading
+                        handleBucketResult(getBucketListUseCase())
+                    }
+                    is CustomResult.Error -> {
+                        if (result.exception is SessionExpiredDomainException) {
+                            // TokenInterceptor уже увёл на логин — сообщение не показываем
+                            return@launch
+                        }
+                        Timber.w(result.exception, "Ошибка отправки команды разгрузки телеги $bucketId")
+                        _events.trySend(
+                            DstPointListEvent.ShowMessage(
+                                message = "«${resolveBucketName(bucketId)}»: ${result.exception.toUserMessage()}",
+                                isError = true
+                            )
+                        )
+                    }
+                }
+            } finally {
+                _actionsInProgress.value -= bucketId
+            }
+        }
+    }
+
+    /**
+     * Возвращает наименование телеги для текста Snackbar.
+     *
+     * Ищет телегу среди прибывших на точки; если она уже покинула точку
+     * (карта обновилась после успешной команды), использует фолбэк с кодом.
+     *
+     * @param bucketId Код бетоновозной телеги.
+     * @return Наименование телеги либо «Телега №N».
+     */
+    private fun resolveBucketName(bucketId: Int): String =
+        _arrivedBuckets.value.values.firstOrNull { it.id == bucketId }?.name
+            ?: "Телега №$bucketId"
+
+    /**
+     * Маппит исключение в человекочитаемое сообщение для пользователя.
+     * Единая точка форматирования ошибок команд разгрузки.
+     *
+     * @return Текст ошибки для UI.
+     */
+    private fun AppException.toUserMessage(): String = when (this) {
+        is NetworkConnectionException -> "Нет соединения с интернетом"
+        else -> message ?: "Неизвестная ошибка"
     }
 
     /**

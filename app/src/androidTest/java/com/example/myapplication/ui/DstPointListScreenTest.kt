@@ -12,6 +12,7 @@ import com.example.domain.model.BucketStatus
 import com.example.domain.model.DstPoint
 import com.example.domain.usecase.GetBucketListUseCase
 import com.example.domain.usecase.GetDstPointListUseCase
+import com.example.domain.usecase.OpenBucketUseCase
 import com.example.domain.util.CustomResult
 import com.example.myapplication.presentation.ui.DstPointListScreen
 import com.example.myapplication.presentation.viewmodel.DstPointListViewModel
@@ -115,6 +116,7 @@ class DstPointListScreenTest {
     private fun buildViewModel(): DstPointListViewModel {
         val dst: GetDstPointListUseCase = mockk()
         val buckets: GetBucketListUseCase = mockk()
+        val unload: OpenBucketUseCase = mockk()
         val auth: AuthEventBus = mockk()
         coEvery { dst() } returns CustomResult.Success(
             listOf(
@@ -124,7 +126,7 @@ class DstPointListScreenTest {
         )
         coEvery { buckets() } coAnswers { awaitCancellation() }
         every { auth.logoutEvents } returns MutableSharedFlow()
-        return DstPointListViewModel(dst, buckets, auth)
+        return DstPointListViewModel(dst, buckets, unload,auth)
     }
 
     /** Фабрика телеги, стоящей на своей точке выгрузки (зона назначения == текущая). */

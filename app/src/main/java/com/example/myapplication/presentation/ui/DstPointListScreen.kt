@@ -27,6 +27,7 @@ import com.example.domain.model.DstPoint
 import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.icon.LoadBucket.LoadBucket
 import com.example.myapplication.presentation.icon.UnloadBucket.UnloadBucket
+import com.example.myapplication.presentation.util.AppAlpha.ArrivalHightlight
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
 import com.example.myapplication.presentation.util.StatusColors
@@ -41,9 +42,6 @@ private const val ARRIVAL_HIGHLIGHT_DURATION_MS = 5_000L
 
 /** Длительность анимации появления/затухания подсветки строки, мс. */
 private const val ARRIVAL_HIGHLIGHT_ANIMATION_MS = 600
-
-/** Прозрачность зелёной подсветки строки: фон не мешает читать текст. */
-private const val ARRIVAL_HIGHLIGHT_ALPHA = 0.2f
 
 /**
  * Экран списка точек выгрузки бетона.
@@ -65,6 +63,7 @@ fun DstPointListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val arrivedBuckets by viewModel.arrivedBuckets.collectAsStateWithLifecycle()
+    val actionsInProgress by viewModel.actionsInProgress.collectAsStateWithLifecycle()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -79,7 +78,7 @@ fun DstPointListScreen(
         viewModel.loadDstPointList()
     }
 
-    /**
+    /*
      * Мониторинг телег активен только пока экран в состоянии STARTED:
      * уход на другой экран или сворачивание приложения останавливает опрос,
      * возврат — возобновляет (первый запрос уходит сразу при старте).
@@ -102,6 +101,15 @@ fun DstPointListScreen(
                         snackbarHostState.showSnackbar(
                             message = "Телега «${event.bucketName}» прибыла " +
                                     "на точку «${event.zoneName}»",
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                }
+
+                is DstPointListEvent.ShowMessage -> {
+                    launch {
+                        snackbarHostState.showSnackbar(
+                            message = event.message,
                             duration = SnackbarDuration.Short
                         )
                     }
@@ -169,14 +177,15 @@ fun DstPointListScreen(
                                 }
 
                                 items(items = filteredList, key = { point -> point.zoneId }) { point ->
+                                    val arrivedBucket = arrivedBuckets[point.zoneId]
                                     DstPointRow(
                                         dstPoint = point,
-                                        arrivedBucket = arrivedBuckets[point.zoneId],
+                                        arrivedBucket = arrivedBucket,
                                         arrivalTick = arrivalHighlightTicks[point.zoneId] ?: 0,
+                                        isUnloadInProgress = arrivedBucket != null &&
+                                                arrivedBucket.id in actionsInProgress,
                                         onOrder = { onProductList(point.zoneId) },
-                                        onUnload = { bucket ->
-                                            /* Логика выгрузки телеги bucket (заявка bucket.loadId) */
-                                        }
+                                        onUnload = { bucket -> viewModel.unloadBucket(bucket.id) }
                                     )
                                     HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.Md))
                                 }
@@ -208,7 +217,7 @@ fun DstPointListScreen(
                 }
             }
 
-            /**
+            /*
              * Отладочная панель симуляции телег: в debug-сборке рисуется поверх низа
              * списка, в release — no-op (пустая реализация из release source set).
              */
@@ -232,6 +241,8 @@ fun DstPointListScreen(
  * @param dstPoint Модель данных точки выгрузки.
  * @param arrivedBucket Телега, находящаяся на точке; null — телеги нет, кнопка выгрузки скрыта.
  * @param arrivalTick Счётчик событий прибытия на эту точку; рост значения запускает подсветку.
+ * @param isUnloadInProgress true — команда разгрузки этой телеги выполняется:
+ *   кнопка блокируется до завершения, чтобы двойной тап не отправил команду дважды.
  * @param onUnload Действие при нажатии на кнопку выгрузки; получает прибывшую телегу.
  * @param onOrder Действие при нажатии на кнопку заказа.
  */
@@ -240,6 +251,7 @@ private fun DstPointRow(
     dstPoint: DstPoint,
     arrivedBucket: Bucket?,
     arrivalTick: Int,
+    isUnloadInProgress: Boolean,
     onUnload: (Bucket) -> Unit,
     onOrder: () -> Unit
 ) {
@@ -254,7 +266,7 @@ private fun DstPointRow(
     }
     val rowBackground by animateColorAsState(
         targetValue = if (isHighlighted) {
-            StatusColors.Green.copy(alpha = ARRIVAL_HIGHLIGHT_ALPHA)
+            StatusColors.Green.copy(alpha = ArrivalHightlight)
         } else {
             Color.Transparent
         },
@@ -262,7 +274,7 @@ private fun DstPointRow(
         label = "arrivalRowHighlight"
     )
 
-    /**
+    /*
      * Модификатор строки: testTag позволяет UI-тесту захватить именно эту строку
      * и проверить цвет фона в моменты появления/затухания подсветки.
      */
@@ -303,7 +315,7 @@ private fun DstPointRow(
         // Кнопка выгрузки: появляется только при прибытии телеги на точку
         TextButton(
             onClick = { arrivedBucket?.let { onUnload(it) } },
-            enabled = arrivedBucket != null,
+            enabled = arrivedBucket != null && !isUnloadInProgress,
             contentPadding = PaddingValues(horizontal = Spacing.Sm),
             modifier = Modifier
                 .testTag("unload-button-${dstPoint.zoneId}")
