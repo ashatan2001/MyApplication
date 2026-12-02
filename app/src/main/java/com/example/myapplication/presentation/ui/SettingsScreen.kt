@@ -1,10 +1,8 @@
 package com.example.myapplication.presentation.ui
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -136,7 +134,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)
                     ) {
                         Icon(
-                            Icons.Default.CheckCircle,
+                            AppIcons.Filled.CheckCircle,
                             contentDescription = "Сервер доступен",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(IconSize.Xs)
@@ -154,7 +152,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)
                     ) {
                         Icon(
-                            Icons.Default.Error,
+                            AppIcons.Filled.Error,
                             contentDescription = "Сервер недоступен",
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(IconSize.Xs)
@@ -176,7 +174,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Warning,
+                        imageVector = AppIcons.Filled.Warning,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error
                     )
@@ -202,7 +200,7 @@ fun SettingsScreen(
                     enabled = urlInput.isNotBlank() && uiState !is SettingsUiState.Saving && uiState !is SettingsUiState.Testing
                 ) {
                     Icon(
-                        Icons.Default.Wifi,
+                        AppIcons.Filled.Wifi,
                         contentDescription = "Проверить подключение",
                         modifier = Modifier.size(IconSize.Sm)
                     )
@@ -217,7 +215,7 @@ fun SettingsScreen(
                     enabled = uiState !is SettingsUiState.Saving && uiState !is SettingsUiState.Testing
                 ) {
                     Icon(
-                        Icons.Default.Refresh,
+                        AppIcons.Filled.Refresh,
                         contentDescription = null,
                         modifier = Modifier.size(IconSize.Sm)
                     )
@@ -243,7 +241,7 @@ fun SettingsScreen(
                     Text("Сохранение...")
                 } else {
                     Icon(
-                        Icons.Default.Save,
+                        AppIcons.Filled.Save,
                         contentDescription = null,
                         modifier = Modifier.size(IconSize.Sm)
                     )
@@ -264,7 +262,7 @@ fun SettingsScreen(
                         if (hasSavedUrl) {
                             IconButton(onClick = onBack) {
                                 Icon(
-                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    AppIcons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Назад"
                                 )
                             }

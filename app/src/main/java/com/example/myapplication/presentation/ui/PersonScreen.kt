@@ -1,9 +1,7 @@
 package com.example.myapplication.presentation.ui
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,7 +54,7 @@ fun PersonScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.Md)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Warning,
+                        imageVector = AppIcons.Filled.Warning,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(IconSize.Xl)
@@ -90,7 +88,7 @@ private fun PersonContent(person: Person) {
         verticalArrangement = Arrangement.spacedBy(Spacing.Md)
     ) {
         Icon(
-            imageVector = Icons.Default.Person,
+            imageVector = AppIcons.Filled.Person,
             contentDescription = null,
             modifier = Modifier.size(IconSize.Avatar),
             tint = MaterialTheme.colorScheme.primary

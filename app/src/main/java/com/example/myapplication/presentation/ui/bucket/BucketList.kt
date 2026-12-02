@@ -1,5 +1,6 @@
 package com.example.myapplication.presentation.ui.bucket
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,10 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -263,7 +260,7 @@ private fun ExpandChevron(
     rotation: Float,
 ) {
     Icon(
-        imageVector = Icons.Filled.KeyboardArrowDown,
+        imageVector = AppIcons.Filled.KeyboardArrowDown,
         contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
         modifier = Modifier
             .size(IconSize.Md)
@@ -489,14 +486,14 @@ private fun UnloadingControls(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
             ) {
                 UnloadingActionIcon(
-                    imageVector = Icons.Filled.LockOpen,
+                    imageVector = AppIcons.Filled.LockOpen,
                     contentDescription = "Начать разгрузку",
                     tint = if (enabled) StatusColors.Green else disabledTint,
                     enabled = enabled,
                     onClick = onOpenClick,
                 )
                 UnloadingActionIcon(
-                    imageVector = Icons.Filled.Lock,
+                    imageVector = AppIcons.Filled.Lock,
                     contentDescription = "Завершить разгрузку",
                     tint = if (enabled) StatusColors.Red else disabledTint,
                     enabled = enabled,

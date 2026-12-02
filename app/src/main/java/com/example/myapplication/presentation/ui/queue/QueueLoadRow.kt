@@ -1,13 +1,9 @@
 package com.example.myapplication.presentation.ui.queue
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -124,7 +120,7 @@ internal fun LoadRow(
                     enabled = actionsEnabled,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.MoreVert,
+                        imageVector = AppIcons.Filled.MoreVert,
                         contentDescription = "Действия с заявкой №${load.id}",
                         modifier = Modifier.size(IconSize.Md),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -136,7 +132,7 @@ internal fun LoadRow(
                 ) {
                     DropdownMenuItem(
                         text = { Text("Изменить") },
-                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        leadingIcon = { Icon(AppIcons.Filled.Edit, contentDescription = null) },
                         enabled = actionsEnabled,
                         onClick = {
                             showMenu = false
@@ -146,7 +142,7 @@ internal fun LoadRow(
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Переместить в очереди") },
-                        leadingIcon = { Icon(Icons.Default.SwapVert, contentDescription = null) },
+                        leadingIcon = { Icon(AppIcons.Filled.SwapVert, contentDescription = null) },
                         enabled = actionsEnabled && canMove,
                         onClick = {
                             showMenu = false
@@ -158,7 +154,7 @@ internal fun LoadRow(
                         text = { Text("Удалить", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Delete,
+                                AppIcons.Filled.Delete,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
                             )

@@ -1,4 +1,4 @@
-package com.example.myapplication.presentation.icon
+import com.example.myapplication.presentation.icon.AppIcons
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor

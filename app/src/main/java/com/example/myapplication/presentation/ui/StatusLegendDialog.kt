@@ -1,10 +1,9 @@
 package com.example.myapplication.presentation.ui
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -64,7 +63,7 @@ fun StatusLegendButton(
 ) {
     TextButton(onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = Icons.Outlined.Info,
+            imageVector = AppIcons.Outlined.Info,
             contentDescription = "Обозначения статусов",
             modifier = Modifier.size(IconSize.Inline)
         )

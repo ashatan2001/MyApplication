@@ -1,8 +1,7 @@
 package com.example.myapplication.presentation.ui.archive
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -198,7 +197,7 @@ private fun DateField(
         )
         PickerFieldButton(
             value = value.ifBlank { "дд.мм.гггг чч:мм" },
-            icon = Icons.Default.CalendarToday,
+            icon = AppIcons.Filled.Calendar,
             onClick = onClick,
             shape = AppShape.Medium,
             modifier = Modifier.fillMaxWidth(),

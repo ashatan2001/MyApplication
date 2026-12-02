@@ -1,10 +1,9 @@
 package com.example.myapplication.presentation.ui
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,7 +84,7 @@ fun AuthScreen(
                     value = username,
                     onValueChange = { username = it },
                     label = { Text("Логин") },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = "Иконка пользователя") },
+                    leadingIcon = { Icon(AppIcons.Filled.Person, contentDescription = "Иконка пользователя") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     enabled = uiState !is AuthUiState.Loading,
@@ -98,11 +97,11 @@ fun AuthScreen(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Пароль") },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                    leadingIcon = { Icon(AppIcons.Filled.Lock, contentDescription = null) },
                     trailingIcon = {
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
-                                imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                imageVector = if (passwordVisible) AppIcons.Filled.VisibilityOff else AppIcons.Filled.Visibility,
                                 contentDescription = if (passwordVisible) "Скрыть пароль" else "Показать пароль"
                             )
                         }
@@ -150,7 +149,7 @@ fun AuthScreen(
                     enabled = uiState !is AuthUiState.Loading
                 ) {
                     Icon(
-                        Icons.Default.Settings,
+                        AppIcons.Filled.Settings,
                         contentDescription = null,
                         modifier = Modifier.size(IconSize.Sm)
                     )

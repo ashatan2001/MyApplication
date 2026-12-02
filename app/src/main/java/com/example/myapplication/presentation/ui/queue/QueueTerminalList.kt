@@ -1,13 +1,12 @@
 package com.example.myapplication.presentation.ui.queue
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -169,7 +168,7 @@ private fun TerminalCard(
                     }
                     Spacer(modifier = Modifier.width(Spacing.Sm))
                     Icon(
-                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        imageVector = AppIcons.Filled.KeyboardArrowDown,
                         contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
                         modifier = Modifier
                             .size(IconSize.Md)

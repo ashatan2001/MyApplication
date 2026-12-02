@@ -1,5 +1,7 @@
 package com.example.myapplication.presentation.navigation
 
+import AppIcons
+import Bucket.Bucket
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -9,6 +11,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,11 +26,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.domain.model.AuthState
 import com.example.myapplication.presentation.icon.AppIcons
-import com.example.myapplication.presentation.icon.Bucket.Bucket
 import com.example.myapplication.presentation.ui.*
 import com.example.myapplication.presentation.ui.archive.ArchiveScreen
 import com.example.myapplication.presentation.ui.bucket.BucketScreen
 import com.example.myapplication.presentation.ui.queue.QueueScreen
+import com.example.myapplication.presentation.util.AppElevation
 import com.example.myapplication.presentation.util.LayoutSize.NavigationRailWidth
 import com.example.myapplication.presentation.util.WindowSize
 import com.example.myapplication.presentation.util.rememberWindowSize
@@ -112,7 +115,12 @@ fun MainShell(
             }
         }
     ) { innerPadding ->
-        Row(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .padding(innerPadding)
+                .padding(top = 4.dp)
+                .fillMaxSize()
+        ) {
             if (useSideNavigation) {
                 MainNavigationRail(
                     currentRoute = currentRoute,
@@ -224,7 +232,10 @@ private fun MainNavigationRail(
     onQueueClick: () -> Unit,
     onArchiveClick: () -> Unit
 ) {
-    NavigationRail(modifier = Modifier.width(NavigationRailWidth)) {
+    NavigationRail(
+        modifier = Modifier.width(NavigationRailWidth),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         /*NavigationRailItem(
             icon = { Icon(Icons.Default.Home, contentDescription = "Главная") },
             label = { Text("Главная", fontSize = 12.sp) },
@@ -240,7 +251,7 @@ private fun MainNavigationRail(
             enabled = isAuthenticated
         )
         NavigationRailItem(
-            icon = { Icon(Icons.Default.PendingActions, contentDescription = "Очередь") },
+            icon = { Icon(AppIcons.Filled.PendingActions, contentDescription = "Очередь") },
             label = { Text("Очередь", fontSize = 12.sp) },
             selected = currentRoute == Routers.Queue.route,
             onClick = onQueueClick,
@@ -254,13 +265,17 @@ private fun MainNavigationRail(
             enabled = isAuthenticated
         )
         NavigationRailItem(
-            icon = { Icon(Icons.Default.Archive, contentDescription = "Архив") },
+            icon = { Icon(AppIcons.Filled.Archive, contentDescription = "Архив") },
             label = { Text("Архив", fontSize = 12.sp) },
             selected = currentRoute == Routers.Archive.route,
             onClick = onArchiveClick,
             enabled = isAuthenticated
         )
     }
+    VerticalDivider(
+        modifier = Modifier.fillMaxHeight(),
+        color = MaterialTheme.colorScheme.outlineVariant
+    )
 }
 
 /**
@@ -297,6 +312,10 @@ private fun MainTopBar(
     val startPadding = if (useSideNavigation) NavigationRailWidth else 0.dp
 
     TopAppBar(
+        modifier = Modifier.shadow(
+            elevation = AppElevation.Bar,
+            clip = false
+        ),
         title = {
             Text(
                 text = getScreenTitle(currentRoute),
@@ -390,7 +409,10 @@ private fun MainBottomBar(
     onBucketListClick: () -> Unit,
     onArchiveClick: () -> Unit
 ) {
-    NavigationBar {
+    NavigationBar(
+        modifier = Modifier.shadow(elevation = 4.dp, clip = false),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         /*NavigationBarItem(
             icon = { Icon(Icons.Default.Home, contentDescription = "Главная") },
             label = { Text("Главная") },
@@ -406,7 +428,7 @@ private fun MainBottomBar(
             enabled = isAuthenticated
         )
         NavigationBarItem(
-            icon = { Icon(Icons.Default.PendingActions, contentDescription = "Очередь") },
+            icon = { Icon(AppIcons.Filled.PendingActions, contentDescription = "Очередь") },
             label = { Text("Очередь") },
             selected = currentRoute == Routers.Queue.route,
             onClick = onQueueClick,
@@ -420,7 +442,7 @@ private fun MainBottomBar(
             enabled = isAuthenticated
         )
         NavigationBarItem(
-            icon = { Icon(Icons.Default.Archive, contentDescription = "Архив") },
+            icon = { Icon(AppIcons.Filled.Archive, contentDescription = "Архив") },
             label = { Text("Архив") },
             selected = currentRoute == Routers.Archive.route,
             onClick = onArchiveClick,

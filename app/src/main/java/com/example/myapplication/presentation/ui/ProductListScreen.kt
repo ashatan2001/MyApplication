@@ -1,12 +1,10 @@
 package com.example.myapplication.presentation.ui
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -157,7 +155,7 @@ fun ProductListScreen(
                         verticalArrangement = Arrangement.spacedBy(Spacing.Md)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Warning,
+                            imageVector = AppIcons.Filled.Warning,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(IconSize.Xl)
@@ -258,7 +256,7 @@ private fun ProductRow(
             modifier = Modifier.size(IconSize.Action)
         ) {
             Icon(
-                imageVector = Icons.Default.Add,
+                imageVector = AppIcons.Filled.Add,
                 contentDescription = "Заказать ${product.name}",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(IconSize.Lg)

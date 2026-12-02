@@ -1,8 +1,7 @@
 package com.example.myapplication.presentation.ui
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +52,7 @@ fun DstPointScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.Md)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Warning,
+                        imageVector = AppIcons.Filled.Warning,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(IconSize.Xl)

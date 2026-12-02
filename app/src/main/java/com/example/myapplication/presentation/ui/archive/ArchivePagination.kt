@@ -1,9 +1,7 @@
 package com.example.myapplication.presentation.ui.archive
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +54,7 @@ internal fun PaginationRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PageArrowButton(
-            imageVector = Icons.Filled.ChevronLeft,
+            imageVector = AppIcons.Filled.ChevronLeft,
             contentDescription = "Предыдущая страница",
             enabled = !isLoadingPage && currentPage > 1,
             onClick = onPreviousPage,
@@ -69,7 +67,7 @@ internal fun PaginationRow(
             overflow = TextOverflow.Ellipsis,
         )
         PageArrowButton(
-            imageVector = Icons.Filled.ChevronRight,
+            imageVector = AppIcons.Filled.ChevronRight,
             contentDescription = "Следующая страница",
             enabled = !isLoadingPage && currentPage < totalPages,
             onClick = onNextPage,

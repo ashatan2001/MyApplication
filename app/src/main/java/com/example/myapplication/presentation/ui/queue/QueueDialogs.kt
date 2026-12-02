@@ -1,13 +1,12 @@
 package com.example.myapplication.presentation.ui.queue
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -177,7 +176,7 @@ internal fun ConfirmDeleteLoadDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Delete, contentDescription = null) },
+        icon = { Icon(AppIcons.Filled.Delete, contentDescription = null) },
         title = { Text("Удалить заявку №$loadId?") },
         text = { Text("Заявка будет удалена из очереди. Это действие нельзя отменить.") },
         confirmButton = {

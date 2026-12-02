@@ -1,10 +1,9 @@
 package com.example.myapplication.presentation.ui.bucket
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.Saver
@@ -118,7 +117,7 @@ data class BucketFilterState(
  * данные приходят из Bundle и могут быть повреждены или иметь формат прежней версии
  * приложения. В этом случае параметр откатывается к дефолту вместо ClassCastException.
  *
- * @see BucketFilterState.Default
+ * @see BucketFilterState.Filled
  */
 internal val BucketFilterStateSaver: Saver<BucketFilterState, Any> = Saver(
     save = { state ->
@@ -175,7 +174,7 @@ internal fun BucketFilterButton(
     }
     TextButton(onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = Icons.Default.FilterAlt,
+            imageVector = AppIcons.Filled.FilterAlt,
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(IconSize.Inline)

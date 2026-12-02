@@ -1,13 +1,13 @@
 package com.example.myapplication.presentation.ui
 
+import LoadBucket.LoadBucket
+import UnloadBucket.UnloadBucket
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,8 +25,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.model.Bucket
 import com.example.domain.model.DstPoint
 import com.example.myapplication.presentation.icon.AppIcons
-import com.example.myapplication.presentation.icon.LoadBucket.LoadBucket
-import com.example.myapplication.presentation.icon.UnloadBucket.UnloadBucket
 import com.example.myapplication.presentation.util.AppAlpha.ArrivalHightlight
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
@@ -201,7 +199,7 @@ fun DstPointListScreen(
                         verticalArrangement = Arrangement.spacedBy(Spacing.Md)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Warning,
+                            imageVector = AppIcons.Filled.Warning,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(IconSize.Xl)

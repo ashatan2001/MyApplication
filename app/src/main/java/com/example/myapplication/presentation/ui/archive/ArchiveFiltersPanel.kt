@@ -4,10 +4,6 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.*
 
 /**
@@ -116,8 +113,8 @@ internal fun FiltersPanelHeader(
      * Для обычной карточки оставляем стрелку вниз.
      */
     val arrowIcon = when {
-        isSidePanel && expanded -> Icons.AutoMirrored.Filled.KeyboardArrowLeft
-        else -> Icons.Filled.KeyboardArrowDown
+        isSidePanel && expanded -> AppIcons.AutoMirrored.Filled.KeyboardArrowLeft
+        else -> AppIcons.Filled.KeyboardArrowDown
     }
 
     Row(
@@ -131,7 +128,7 @@ internal fun FiltersPanelHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Default.FilterList,
+            imageVector = AppIcons.Filled.FilterAlt,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(IconSize.Inline),

@@ -1,8 +1,7 @@
 package com.example.myapplication.presentation.ui.bucket
 
+
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,7 +12,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.presentation.icon.AppIcons
-import com.example.myapplication.presentation.icon.SignalDisconnected
 import com.example.myapplication.presentation.ui.StatusLegendButton
 import com.example.myapplication.presentation.ui.StatusLegendDialog
 import com.example.myapplication.presentation.ui.load.LoadCardDialog
@@ -182,7 +180,7 @@ private fun BucketErrorContent(
         verticalArrangement = Arrangement.spacedBy(Spacing.Md, Alignment.CenterVertically)
     ) {
         Icon(
-            imageVector = if (isNetworkError) AppIcons.Outlined.SignalDisconnected else Icons.Default.Warning,
+            imageVector = if (isNetworkError) AppIcons.Filled.SignalDisconnected else AppIcons.Filled.Warning,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(IconSize.Xl)

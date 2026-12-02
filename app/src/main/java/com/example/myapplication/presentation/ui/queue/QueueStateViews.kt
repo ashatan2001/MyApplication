@@ -1,12 +1,10 @@
 package com.example.myapplication.presentation.ui.queue
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PendingActions
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,7 +28,7 @@ internal fun QueueEmptyState(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
         Icon(
-            imageVector = Icons.Default.PendingActions,
+            imageVector = AppIcons.Filled.PendingActions,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(IconSize.Xl),
@@ -67,7 +65,7 @@ internal fun QueueErrorState(
         verticalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
         Icon(
-            imageVector = Icons.Default.Warning,
+            imageVector = AppIcons.Filled.Warning,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(IconSize.Xl),

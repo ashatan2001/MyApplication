@@ -1,10 +1,9 @@
 package com.example.myapplication.presentation.ui
 
+import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -140,7 +139,7 @@ fun CreateTaskDialog(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Error,
+                            imageVector = AppIcons.Filled.Error,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(IconSize.Xs)
