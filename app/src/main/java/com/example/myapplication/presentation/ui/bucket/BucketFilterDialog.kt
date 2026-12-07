@@ -174,7 +174,7 @@ internal fun BucketFilterButton(
     }
     TextButton(onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = AppIcons.Filled.FilterAlt,
+            imageVector = AppIcons.Default.FilterAlt,
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(IconSize.Inline)

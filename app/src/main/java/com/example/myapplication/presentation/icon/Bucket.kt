@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 object Bucket {
 
     /** Filled: бункер, рама и колёса залиты. */
-    val AppIcons.Filled.Bucket: ImageVector by lazy { build(filled = true) }
+    val AppIcons.Default.Bucket: ImageVector by lazy { build(filled = true) }
 
     /** Outlined: бункер и рама — обводка 2, колёса залиты. */
     val AppIcons.Outlined.Bucket: ImageVector by lazy { build(filled = false) }

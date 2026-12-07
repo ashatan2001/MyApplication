@@ -3,7 +3,6 @@ package com.example.myapplication.presentation.ui
 import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -37,7 +36,7 @@ fun SearchField(
         },
         leadingIcon = {
             Icon(
-                AppIcons.Filled.Search,
+                AppIcons.Default.Search,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary
             )
@@ -46,7 +45,7 @@ fun SearchField(
             AnimatedVisibility(visible = query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
-                        AppIcons.Filled.Close,
+                        AppIcons.Default.Close,
                         contentDescription = "Очистить",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )

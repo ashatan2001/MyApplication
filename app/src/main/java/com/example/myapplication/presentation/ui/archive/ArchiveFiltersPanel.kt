@@ -113,8 +113,8 @@ internal fun FiltersPanelHeader(
      * Для обычной карточки оставляем стрелку вниз.
      */
     val arrowIcon = when {
-        isSidePanel && expanded -> AppIcons.AutoMirrored.Filled.KeyboardArrowLeft
-        else -> AppIcons.Filled.KeyboardArrowDown
+        isSidePanel && expanded -> AppIcons.Default.KeyboardArrowLeft
+        else -> AppIcons.Default.KeyboardArrowDown
     }
 
     Row(
@@ -128,7 +128,7 @@ internal fun FiltersPanelHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = AppIcons.Filled.FilterAlt,
+            imageVector = AppIcons.Default.FilterAlt,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(IconSize.Inline),

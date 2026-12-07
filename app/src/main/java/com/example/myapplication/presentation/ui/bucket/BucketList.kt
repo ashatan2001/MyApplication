@@ -260,7 +260,7 @@ private fun ExpandChevron(
     rotation: Float,
 ) {
     Icon(
-        imageVector = AppIcons.Filled.KeyboardArrowDown,
+        imageVector = AppIcons.Default.KeyboardArrowDown,
         contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
         modifier = Modifier
             .size(IconSize.Md)
@@ -486,14 +486,14 @@ private fun UnloadingControls(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
             ) {
                 UnloadingActionIcon(
-                    imageVector = AppIcons.Filled.LockOpen,
+                    imageVector = AppIcons.Default.LockOpen,
                     contentDescription = "Начать разгрузку",
                     tint = if (enabled) StatusColors.Green else disabledTint,
                     enabled = enabled,
                     onClick = onOpenClick,
                 )
                 UnloadingActionIcon(
-                    imageVector = AppIcons.Filled.Lock,
+                    imageVector = AppIcons.Default.Lock,
                     contentDescription = "Завершить разгрузку",
                     tint = if (enabled) StatusColors.Red else disabledTint,
                     enabled = enabled,

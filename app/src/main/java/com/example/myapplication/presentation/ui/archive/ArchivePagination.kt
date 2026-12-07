@@ -54,7 +54,7 @@ internal fun PaginationRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PageArrowButton(
-            imageVector = AppIcons.Filled.ChevronLeft,
+            imageVector = AppIcons.Default.ChevronLeft,
             contentDescription = "Предыдущая страница",
             enabled = !isLoadingPage && currentPage > 1,
             onClick = onPreviousPage,
@@ -67,7 +67,7 @@ internal fun PaginationRow(
             overflow = TextOverflow.Ellipsis,
         )
         PageArrowButton(
-            imageVector = AppIcons.Filled.ChevronRight,
+            imageVector = AppIcons.Default.ChevronRight,
             contentDescription = "Следующая страница",
             enabled = !isLoadingPage && currentPage < totalPages,
             onClick = onNextPage,

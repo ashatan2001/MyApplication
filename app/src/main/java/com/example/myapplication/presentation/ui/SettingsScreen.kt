@@ -134,7 +134,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)
                     ) {
                         Icon(
-                            AppIcons.Filled.CheckCircle,
+                            AppIcons.Default.CheckCircle,
                             contentDescription = "Сервер доступен",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(IconSize.Xs)
@@ -152,7 +152,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)
                     ) {
                         Icon(
-                            AppIcons.Filled.Error,
+                            AppIcons.Default.Error,
                             contentDescription = "Сервер недоступен",
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(IconSize.Xs)
@@ -174,7 +174,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
-                        imageVector = AppIcons.Filled.Warning,
+                        imageVector = AppIcons.Default.Warning,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error
                     )
@@ -200,7 +200,7 @@ fun SettingsScreen(
                     enabled = urlInput.isNotBlank() && uiState !is SettingsUiState.Saving && uiState !is SettingsUiState.Testing
                 ) {
                     Icon(
-                        AppIcons.Filled.Wifi,
+                        AppIcons.Default.Wifi,
                         contentDescription = "Проверить подключение",
                         modifier = Modifier.size(IconSize.Sm)
                     )
@@ -215,7 +215,7 @@ fun SettingsScreen(
                     enabled = uiState !is SettingsUiState.Saving && uiState !is SettingsUiState.Testing
                 ) {
                     Icon(
-                        AppIcons.Filled.Refresh,
+                        AppIcons.Default.Refresh,
                         contentDescription = null,
                         modifier = Modifier.size(IconSize.Sm)
                     )
@@ -241,7 +241,7 @@ fun SettingsScreen(
                     Text("Сохранение...")
                 } else {
                     Icon(
-                        AppIcons.Filled.Save,
+                        AppIcons.Default.Save,
                         contentDescription = null,
                         modifier = Modifier.size(IconSize.Sm)
                     )
@@ -262,7 +262,7 @@ fun SettingsScreen(
                         if (hasSavedUrl) {
                             IconButton(onClick = onBack) {
                                 Icon(
-                                    AppIcons.AutoMirrored.Filled.ArrowBack,
+                                    AppIcons.Default.ArrowBack,
                                     contentDescription = "Назад"
                                 )
                             }

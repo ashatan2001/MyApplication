@@ -180,7 +180,7 @@ private fun BucketErrorContent(
         verticalArrangement = Arrangement.spacedBy(Spacing.Md, Alignment.CenterVertically)
     ) {
         Icon(
-            imageVector = if (isNetworkError) AppIcons.Filled.SignalDisconnected else AppIcons.Filled.Warning,
+            imageVector = if (isNetworkError) AppIcons.Default.SignalDisconnected else AppIcons.Default.Warning,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(IconSize.Xl)

@@ -84,7 +84,7 @@ fun AuthScreen(
                     value = username,
                     onValueChange = { username = it },
                     label = { Text("Логин") },
-                    leadingIcon = { Icon(AppIcons.Filled.Person, contentDescription = "Иконка пользователя") },
+                    leadingIcon = { Icon(AppIcons.Default.Person, contentDescription = "Иконка пользователя") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     enabled = uiState !is AuthUiState.Loading,
@@ -97,11 +97,11 @@ fun AuthScreen(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Пароль") },
-                    leadingIcon = { Icon(AppIcons.Filled.Lock, contentDescription = null) },
+                    leadingIcon = { Icon(AppIcons.Default.Lock, contentDescription = null) },
                     trailingIcon = {
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
-                                imageVector = if (passwordVisible) AppIcons.Filled.VisibilityOff else AppIcons.Filled.Visibility,
+                                imageVector = if (passwordVisible) AppIcons.Default.VisibilityOff else AppIcons.Default.Visibility,
                                 contentDescription = if (passwordVisible) "Скрыть пароль" else "Показать пароль"
                             )
                         }
@@ -149,7 +149,7 @@ fun AuthScreen(
                     enabled = uiState !is AuthUiState.Loading
                 ) {
                     Icon(
-                        AppIcons.Filled.Settings,
+                        AppIcons.Default.Settings,
                         contentDescription = null,
                         modifier = Modifier.size(IconSize.Sm)
                     )

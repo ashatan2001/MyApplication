@@ -176,7 +176,7 @@ internal fun ConfirmDeleteLoadDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(AppIcons.Filled.Delete, contentDescription = null) },
+        icon = { Icon(AppIcons.Default.Delete, contentDescription = null) },
         title = { Text("Удалить заявку №$loadId?") },
         text = { Text("Заявка будет удалена из очереди. Это действие нельзя отменить.") },
         confirmButton = {

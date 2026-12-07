@@ -18,19 +18,19 @@ import com.example.myapplication.presentation.util.StatusColors
  */
 fun bucketStatusLegendItem(status: BucketStatus?): StatusLegendItem = when (status) {
     BucketStatus.WAITING_FOR_LOADING -> StatusLegendItem(
-        icon = AppIcons.Outlined.Schedule,
+        icon = AppIcons.Default.Schedule,
         tint = StatusColors.Orange,
         title = "Ожидает загрузки",
         description = "Телега остановлена под смесителем в ожидании загрузки."
     )
     BucketStatus.MOVING -> StatusLegendItem(
-        icon = AppIcons.Filled.FastForward,
+        icon = AppIcons.Default.FastForward,
         tint = StatusColors.Blue,
         title = "В движении",
         description = "Телега движется по маршруту."
     )
     BucketStatus.STOPPED_AT_POINT -> StatusLegendItem(
-        icon = AppIcons.Filled.Pause,
+        icon = AppIcons.Default.Pause,
         tint = StatusColors.Gray,
         title = "Остановлена",
         description = "Телега остановлена и зафиксирована в произвольной точке."
@@ -42,25 +42,25 @@ fun bucketStatusLegendItem(status: BucketStatus?): StatusLegendItem = when (stat
         description = "Идёт разгрузка телеги в точке назначения."
     )
     BucketStatus.DISCONNECTED -> StatusLegendItem(
-        icon = AppIcons.Filled.SignalDisconnected,
+        icon = AppIcons.Default.SignalDisconnected,
         tint = StatusColors.Red,
         title = "Нет связи",
         description = "Телега отключена: связь с ней потеряна."
     )
     BucketStatus.UNDER_REPAIR -> StatusLegendItem(
-        icon = AppIcons.Filled.Construction,
+        icon = AppIcons.Default.Construction,
         tint = StatusColors.Brown,
         title = "Ремонт",
         description = "Телега находится на ремонте."
     )
     BucketStatus.MANUAL_CONTROL -> StatusLegendItem(
-        icon = AppIcons.Filled.BackHand,
+        icon = AppIcons.Default.BackHand,
         tint = StatusColors.Purple,
         title = "Ручное управление",
         description = "Телега находится на ручном управлении."
     )
     BucketStatus.UNKNOWN, null -> StatusLegendItem(
-        icon = AppIcons.AutoMirrored.Outlined.Help,
+        icon = AppIcons.Default.Help,
         tint = StatusColors.LightGray,
         title = "Неизвестный статус",
         description = "Статус не распознан или данные от сервера некорректны."
@@ -75,7 +75,7 @@ fun bucketStatusLegendItem(status: BucketStatus?): StatusLegendItem = when (stat
  */
 fun bucketFullnessLegendItem(isFull: Boolean): StatusLegendItem = if (isFull) {
     StatusLegendItem(
-        icon = AppIcons.Filled.Bucket,
+        icon = AppIcons.Default.Bucket,
         tint = StatusColors.Green,
         title = "Загружена",
         description = "Телега загружена."

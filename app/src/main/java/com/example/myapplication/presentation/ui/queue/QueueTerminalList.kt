@@ -168,7 +168,7 @@ private fun TerminalCard(
                     }
                     Spacer(modifier = Modifier.width(Spacing.Sm))
                     Icon(
-                        imageVector = AppIcons.Filled.KeyboardArrowDown,
+                        imageVector = AppIcons.Default.KeyboardArrowDown,
                         contentDescription = if (isExpanded) "Свернуть" else "Развернуть",
                         modifier = Modifier
                             .size(IconSize.Md)

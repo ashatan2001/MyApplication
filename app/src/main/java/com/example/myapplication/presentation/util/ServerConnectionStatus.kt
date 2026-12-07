@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.presentation.icon.AppIcons
 
 /**
  * Статус подключения к серверу.
@@ -88,7 +88,7 @@ private fun ConnectionStatusIndicator(status: ServerConnectionStatus) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    Icons.Default.Error,
+                    AppIcons.Default.Error,
                     contentDescription = "Сервер недоступен",
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(16.dp),

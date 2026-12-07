@@ -54,7 +54,7 @@ fun PersonScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.Md)
                 ) {
                     Icon(
-                        imageVector = AppIcons.Filled.Warning,
+                        imageVector = AppIcons.Default.Warning,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(IconSize.Xl)
@@ -88,7 +88,7 @@ private fun PersonContent(person: Person) {
         verticalArrangement = Arrangement.spacedBy(Spacing.Md)
     ) {
         Icon(
-            imageVector = AppIcons.Filled.Person,
+            imageVector = AppIcons.Default.Person,
             contentDescription = null,
             modifier = Modifier.size(IconSize.Avatar),
             tint = MaterialTheme.colorScheme.primary

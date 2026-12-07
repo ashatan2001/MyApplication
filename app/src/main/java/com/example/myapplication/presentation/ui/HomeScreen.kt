@@ -68,7 +68,7 @@ private fun HomeContent(uiState: HomeUiState) {
                     verticalArrangement = Arrangement.spacedBy(Spacing.Md)
                 ) {
                     Icon(
-                        AppIcons.Filled.Warning,
+                        AppIcons.Default.Warning,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(IconSize.Xl)

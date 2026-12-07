@@ -197,7 +197,7 @@ private fun DateField(
         )
         PickerFieldButton(
             value = value.ifBlank { "дд.мм.гггг чч:мм" },
-            icon = AppIcons.Filled.Calendar,
+            icon = AppIcons.Default.Calendar,
             onClick = onClick,
             shape = AppShape.Medium,
             modifier = Modifier.fillMaxWidth(),

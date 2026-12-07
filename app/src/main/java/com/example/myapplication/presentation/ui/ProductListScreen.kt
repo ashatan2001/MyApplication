@@ -155,7 +155,7 @@ fun ProductListScreen(
                         verticalArrangement = Arrangement.spacedBy(Spacing.Md)
                     ) {
                         Icon(
-                            imageVector = AppIcons.Filled.Warning,
+                            imageVector = AppIcons.Default.Warning,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(IconSize.Xl)
@@ -256,7 +256,7 @@ private fun ProductRow(
             modifier = Modifier.size(IconSize.Action)
         ) {
             Icon(
-                imageVector = AppIcons.Filled.Add,
+                imageVector = AppIcons.Default.Add,
                 contentDescription = "Заказать ${product.name}",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(IconSize.Lg)

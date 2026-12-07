@@ -15,49 +15,49 @@ import com.example.myapplication.presentation.util.StatusColors
  */
 fun loadStatusLegendItem(status: LoadStatus): com.example.myapplication.presentation.ui.StatusLegendItem = when (status) {
     LoadStatus.IN_QUEUE -> _root_ide_package_.com.example.myapplication.presentation.ui.StatusLegendItem(
-        icon = AppIcons.Outlined.Schedule,
+        icon = AppIcons.Default.Schedule,
         tint = StatusColors.Orange,
         title = "В очереди",
         description = "Заявка ожидает отгрузки в очереди терминала."
     )
     LoadStatus.COMPLETED -> _root_ide_package_.com.example.myapplication.presentation.ui.StatusLegendItem(
-        icon = AppIcons.Outlined.CheckCircle,
+        icon = AppIcons.Default.CheckCircle,
         tint = StatusColors.Green,
         title = "Выполнена",
         description = "Заявка выполнена."
     )
     LoadStatus.DEFECT -> _root_ide_package_.com.example.myapplication.presentation.ui.StatusLegendItem(
-        icon = AppIcons.Outlined.ErrorOutline,
+        icon = AppIcons.Default.ErrorOutline,
         tint = StatusColors.Red,
         title = "Брак",
         description = "Заявка признана браком."
     )
     LoadStatus.CANCELLED -> _root_ide_package_.com.example.myapplication.presentation.ui.StatusLegendItem(
-        icon = AppIcons.Outlined.Cancel,
+        icon = AppIcons.Default.Cancel,
         tint = StatusColors.Gray,
         title = "Отменена",
         description = "Заявка аннулирована и не будет выполнена."
     )
     LoadStatus.WEIGHED -> _root_ide_package_.com.example.myapplication.presentation.ui.StatusLegendItem(
-        icon = AppIcons.Filled.Scale,
+        icon = AppIcons.Default.Scale,
         tint = StatusColors.Green,
         title = "Взвешена",
         description = "Заявка выполнена и проведено взвешивание."
     )
     LoadStatus.ARCHIVED -> _root_ide_package_.com.example.myapplication.presentation.ui.StatusLegendItem(
-        icon = AppIcons.Filled.Archive,
+        icon = AppIcons.Default.Archive,
         tint = StatusColors.Purple,
         title = "В архиве",
         description = "Заявка отправлена в архив вручную."
     )
     LoadStatus.LOADING -> _root_ide_package_.com.example.myapplication.presentation.ui.StatusLegendItem(
-        icon = AppIcons.Filled.LocalShipping,
+        icon = AppIcons.Default.LocalShipping,
         tint = StatusColors.Blue,
         title = "Под загрузкой",
         description = "Машина находится под загрузкой."
     )
     LoadStatus.UNKNOWN -> _root_ide_package_.com.example.myapplication.presentation.ui.StatusLegendItem(
-        icon = AppIcons.AutoMirrored.Outlined.Help,
+        icon = AppIcons.Default.Help,
         tint = StatusColors.LightGray,
         title = "Неизвестный статус",
         description = "Статус не распознан: некорректные данные от сервера."

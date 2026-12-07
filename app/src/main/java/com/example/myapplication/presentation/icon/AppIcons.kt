@@ -1,7 +1,6 @@
 package com.example.myapplication.presentation.icon
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.example.myapplication.presentation.icon.*
 
 
 /**
@@ -13,7 +12,7 @@ import com.example.myapplication.presentation.icon.*
 object AppIcons {
 
     /** Стиль filled (сплошные фигуры) */
-    object Filled {
+    object Default {
         /** Добавить (заказ продукта). */ val Add: ImageVector get() = add
         /** Архив (раздел навигации, легенда). */ val Archive: ImageVector get() = archive
         /** Ладонь (ручная загрузка, легенда телег). */ val BackHand: ImageVector get() = back_hand
@@ -50,34 +49,16 @@ object AppIcons {
         /** Нет подключения Wi-Fi (настройки сервера). */ val WifiOff: ImageVector get() = wifi_off
         /** Нет сигнала. */ val SignalDisconnected: ImageVector get() = signal_disconnected
         /** Помощь (легенды). */ val Help: ImageVector get() = help
+        /** Назад (TopBar, настройки). */ val ArrowBack: ImageVector get() = arrow_back
+        /** Выход из аккаунта. */ val Logout: ImageVector get() = logout
+        /** Стрелка влево (фильтры архива). */ val KeyboardArrowLeft: ImageVector get() = keyboard_arrow_left
+        /** Вход в аккаунт. */ val Login: ImageVector get() = login
+        /** Отмена (легенда загрузок). */ val Cancel: ImageVector get() = cancel
+        /** Контур ошибки (легенда загрузок). */ val ErrorOutline: ImageVector get() = error
+        /** Информация (диалог легенды статусов). */ val Info: ImageVector get() = info
+        /** Часы (легенды телег и загрузок). */ val Schedule: ImageVector get() = schedule
     }
+    object Filled {}
+    object Outlined {}
 
-    /** Стиль outlined (контур 2px). */
-    object Outlined {
-        /** Отмена (легенда загрузок). */ val Cancel: ImageVector get() = Icons.Outlined.Cancel
-        /** Успех (легенда загрузок). */ val CheckCircle: ImageVector get() = Icons.Outlined.CheckCircle
-        /** Контур ошибки (легенда загрузок). */ val ErrorOutline: ImageVector get() = Icons.Outlined.ErrorOutline
-        /** Информация (диалог легенды статусов). */ val Info: ImageVector get() = Icons.Outlined.Info
-        /** Часы (легенды телег и загрузок). */ val Schedule: ImageVector get() = Icons.Outlined.Schedule
-    }
-
-    /** Зеркалируемые иконки (RTL). Структура повторяет Icons.AutoMirrored. */
-    object AutoMirrored {
-
-        /** Зеркалируемые filled-иконки. */
-        object Filled {
-            /** Назад (TopBar, настройки). */ val ArrowBack: ImageVector get() = Icons.AutoMirrored.Filled.ArrowBack
-            /** Выход из аккаунта. */ val ExitToApp: ImageVector get() = Icons.AutoMirrored.Filled.ExitToApp
-            /** Стрелка влево (фильтры архива). */ val KeyboardArrowLeft: ImageVector get() = Icons.AutoMirrored.Filled.KeyboardArrowLeft
-            /** Вход в аккаунт. */ val Login: ImageVector get() = Icons.AutoMirrored.Filled.Login
-        }
-
-        /** Зеркалируемые outlined-иконки. */
-        object Outlined {
-            /** Помощь (легенды). */ val Help: ImageVector get() = Icons.AutoMirrored.Outlined.Help
-        }
-    }
-
-    /** Стиль rounded (если появится). */
-    object Rounded
 }

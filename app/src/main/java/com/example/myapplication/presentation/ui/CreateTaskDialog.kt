@@ -139,7 +139,7 @@ fun CreateTaskDialog(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     ) {
                         Icon(
-                            imageVector = AppIcons.Filled.Error,
+                            imageVector = AppIcons.Default.Error,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(IconSize.Xs)

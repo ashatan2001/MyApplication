@@ -1,12 +1,10 @@
 package com.example.myapplication.presentation.navigation
 
-import AppIcons
 import Bucket.Bucket
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -251,21 +249,21 @@ private fun MainNavigationRail(
             enabled = isAuthenticated
         )
         NavigationRailItem(
-            icon = { Icon(AppIcons.Filled.PendingActions, contentDescription = "Очередь") },
+            icon = { Icon(AppIcons.Default.PendingActions, contentDescription = "Очередь") },
             label = { Text("Очередь", fontSize = 12.sp) },
             selected = currentRoute == Routers.Queue.route,
             onClick = onQueueClick,
             enabled = isAuthenticated
         )
         NavigationRailItem(
-            icon = { Icon(AppIcons.Filled.Bucket, contentDescription = "Телеги") },
+            icon = { Icon(AppIcons.Default.Bucket, contentDescription = "Телеги") },
             label = { Text("Телеги", fontSize = 12.sp) },
             selected = currentRoute == Routers.BucketList.route,
             onClick = onBucketListClick,
             enabled = isAuthenticated
         )
         NavigationRailItem(
-            icon = { Icon(AppIcons.Filled.Archive, contentDescription = "Архив") },
+            icon = { Icon(AppIcons.Default.Archive, contentDescription = "Архив") },
             label = { Text("Архив", fontSize = 12.sp) },
             selected = currentRoute == Routers.Archive.route,
             onClick = onArchiveClick,
@@ -374,7 +372,7 @@ private fun MainTopBar(
                 }
             } else {
                 IconButton(onClick = onLoginClick) {
-                    Icon(Icons.AutoMirrored.Filled.Login, contentDescription = "Войти")
+                    Icon(AppIcons.Default.Login, contentDescription = "Войти")
                 }
             }
         },
@@ -428,21 +426,21 @@ private fun MainBottomBar(
             enabled = isAuthenticated
         )
         NavigationBarItem(
-            icon = { Icon(AppIcons.Filled.PendingActions, contentDescription = "Очередь") },
+            icon = { Icon(AppIcons.Default.PendingActions, contentDescription = "Очередь") },
             label = { Text("Очередь") },
             selected = currentRoute == Routers.Queue.route,
             onClick = onQueueClick,
             enabled = isAuthenticated
         )
         NavigationBarItem(
-            icon = { Icon(AppIcons.Filled.Bucket, contentDescription = "Телеги") },
+            icon = { Icon(AppIcons.Default.Bucket, contentDescription = "Телеги") },
             label = { Text("Телеги") },
             selected = currentRoute == Routers.BucketList.route,
             onClick = onBucketListClick,
             enabled = isAuthenticated
         )
         NavigationBarItem(
-            icon = { Icon(AppIcons.Filled.Archive, contentDescription = "Архив") },
+            icon = { Icon(AppIcons.Default.Archive, contentDescription = "Архив") },
             label = { Text("Архив") },
             selected = currentRoute == Routers.Archive.route,
             onClick = onArchiveClick,

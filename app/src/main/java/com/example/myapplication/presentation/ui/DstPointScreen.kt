@@ -52,7 +52,7 @@ fun DstPointScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.Md)
                 ) {
                     Icon(
-                        imageVector = AppIcons.Filled.Warning,
+                        imageVector = AppIcons.Default.Warning,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(IconSize.Xl)

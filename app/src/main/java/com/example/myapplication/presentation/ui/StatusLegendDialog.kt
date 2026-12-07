@@ -63,7 +63,7 @@ fun StatusLegendButton(
 ) {
     TextButton(onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = AppIcons.Outlined.Info,
+            imageVector = AppIcons.Default.Info,
             contentDescription = "Обозначения статусов",
             modifier = Modifier.size(IconSize.Inline)
         )

@@ -28,7 +28,7 @@ internal fun QueueEmptyState(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
         Icon(
-            imageVector = AppIcons.Filled.PendingActions,
+            imageVector = AppIcons.Default.PendingActions,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(IconSize.Xl),
@@ -65,7 +65,7 @@ internal fun QueueErrorState(
         verticalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
         Icon(
-            imageVector = AppIcons.Filled.Warning,
+            imageVector = AppIcons.Default.Warning,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(IconSize.Xl),

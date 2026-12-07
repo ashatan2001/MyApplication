@@ -120,7 +120,7 @@ internal fun LoadRow(
                     enabled = actionsEnabled,
                 ) {
                     Icon(
-                        imageVector = AppIcons.Filled.MoreVert,
+                        imageVector = AppIcons.Default.MoreVert,
                         contentDescription = "Действия с заявкой №${load.id}",
                         modifier = Modifier.size(IconSize.Md),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -132,7 +132,7 @@ internal fun LoadRow(
                 ) {
                     DropdownMenuItem(
                         text = { Text("Изменить") },
-                        leadingIcon = { Icon(AppIcons.Filled.Edit, contentDescription = null) },
+                        leadingIcon = { Icon(AppIcons.Default.Edit, contentDescription = null) },
                         enabled = actionsEnabled,
                         onClick = {
                             showMenu = false
@@ -142,7 +142,7 @@ internal fun LoadRow(
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Переместить в очереди") },
-                        leadingIcon = { Icon(AppIcons.Filled.SwapVert, contentDescription = null) },
+                        leadingIcon = { Icon(AppIcons.Default.SwapVert, contentDescription = null) },
                         enabled = actionsEnabled && canMove,
                         onClick = {
                             showMenu = false
@@ -154,7 +154,7 @@ internal fun LoadRow(
                         text = { Text("Удалить", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
-                                AppIcons.Filled.Delete,
+                                AppIcons.Default.Delete,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
                             )

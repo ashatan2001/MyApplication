@@ -64,7 +64,7 @@ fun LoadCardDialog(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)
                 ) {
                     Icon(
-                        imageVector = AppIcons.Filled.Error,
+                        imageVector = AppIcons.Default.Error,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(IconSize.Xs)
