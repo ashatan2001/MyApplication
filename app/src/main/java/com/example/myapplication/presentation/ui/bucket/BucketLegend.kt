@@ -1,9 +1,10 @@
 package com.example.myapplication.presentation.ui.bucket
 
-import Bucket.Bucket
-import UnloadBucket.UnloadBucket
+
 import com.example.myapplication.presentation.icon.AppIcons
 import com.example.domain.model.BucketStatus
+import com.example.myapplication.presentation.icon.Bucket
+import com.example.myapplication.presentation.icon.UnloadBucket
 import com.example.myapplication.presentation.ui.StatusLegendItem
 import com.example.myapplication.presentation.ui.StatusLegendSection
 import com.example.myapplication.presentation.util.StatusColors
@@ -75,7 +76,7 @@ fun bucketStatusLegendItem(status: BucketStatus?): StatusLegendItem = when (stat
  */
 fun bucketFullnessLegendItem(isFull: Boolean): StatusLegendItem = if (isFull) {
     StatusLegendItem(
-        icon = AppIcons.Default.Bucket,
+        icon = AppIcons.Filled.Bucket,
         tint = StatusColors.Green,
         title = "Загружена",
         description = "Телега загружена."

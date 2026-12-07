@@ -54,7 +54,6 @@ object AppIcons {
         /** Стрелка влево (фильтры архива). */ val KeyboardArrowLeft: ImageVector get() = keyboard_arrow_left
         /** Вход в аккаунт. */ val Login: ImageVector get() = login
         /** Отмена (легенда загрузок). */ val Cancel: ImageVector get() = cancel
-        /** Контур ошибки (легенда загрузок). */ val ErrorOutline: ImageVector get() = error
         /** Информация (диалог легенды статусов). */ val Info: ImageVector get() = info
         /** Часы (легенды телег и загрузок). */ val Schedule: ImageVector get() = schedule
     }

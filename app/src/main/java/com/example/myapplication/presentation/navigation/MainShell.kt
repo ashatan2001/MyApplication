@@ -1,6 +1,6 @@
 package com.example.myapplication.presentation.navigation
 
-import Bucket.Bucket
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,6 +24,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.domain.model.AuthState
 import com.example.myapplication.presentation.icon.AppIcons
+import com.example.myapplication.presentation.icon.Bucket
 import com.example.myapplication.presentation.ui.*
 import com.example.myapplication.presentation.ui.archive.ArchiveScreen
 import com.example.myapplication.presentation.ui.bucket.BucketScreen
@@ -256,7 +257,7 @@ private fun MainNavigationRail(
             enabled = isAuthenticated
         )
         NavigationRailItem(
-            icon = { Icon(AppIcons.Default.Bucket, contentDescription = "Телеги") },
+            icon = { Icon(AppIcons.Filled.Bucket, contentDescription = "Телеги") },
             label = { Text("Телеги", fontSize = 12.sp) },
             selected = currentRoute == Routers.BucketList.route,
             onClick = onBucketListClick,
@@ -433,7 +434,7 @@ private fun MainBottomBar(
             enabled = isAuthenticated
         )
         NavigationBarItem(
-            icon = { Icon(AppIcons.Default.Bucket, contentDescription = "Телеги") },
+            icon = { Icon(AppIcons.Filled.Bucket, contentDescription = "Телеги") },
             label = { Text("Телеги") },
             selected = currentRoute == Routers.BucketList.route,
             onClick = onBucketListClick,

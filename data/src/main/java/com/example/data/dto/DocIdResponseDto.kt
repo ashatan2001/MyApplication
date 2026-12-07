@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
  */
 @OptIn(InternalSerializationApi::class)
 @Serializable
-data class LoadIdResponseDto(
+data class DocIdResponseDto(
     @SerialName("DocID") val id: Long,
 )
 

@@ -2,7 +2,7 @@ package com.example.data.remote
 
 import LoadUpdateRequestDto
 import com.example.data.dto.LoadDto
-import com.example.data.dto.LoadIdResponseDto
+import com.example.data.dto.DocIdResponseDto
 import com.example.data.util.safeApiCall
 import retrofit2.Response
 import retrofit2.http.*
@@ -87,7 +87,7 @@ interface QueueApi {
     suspend fun putLoadById(
         @Path("loadid") loadId: Long,
         @Body body: LoadUpdateRequestDto
-    ): Response<LoadIdResponseDto>
+    ): Response<DocIdResponseDto>
 
     /**
      * Управление очередностью отгрузки по коду заявки.
@@ -109,7 +109,7 @@ interface QueueApi {
     suspend fun putQueueNumLoadById(
         @Path("loadid") loadId: Long,
         @Query("num") number: String
-    ): Response<LoadIdResponseDto>
+    ): Response<DocIdResponseDto>
 
     /**
      * Управление заявки на отгрузку по коду заявки.

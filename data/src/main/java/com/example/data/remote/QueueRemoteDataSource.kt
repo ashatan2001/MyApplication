@@ -2,7 +2,7 @@ package com.example.data.remote
 
 import LoadUpdateRequestDto
 import com.example.data.dto.LoadDto
-import com.example.data.dto.LoadIdResponseDto
+import com.example.data.dto.DocIdResponseDto
 import com.example.data.util.safeApiCall
 import javax.inject.Inject
 
@@ -47,9 +47,9 @@ class QueueRemoteDataSource @Inject constructor(
      *
      * @param loadId код заявки на отгрузку.
      * @param request новые данные заявки.
-     * @return [LoadIdResponseDto] при успехе.
+     * @return [DocIdResponseDto] при успехе.
      */
-    suspend fun updateLoadById(loadId: Long, request: LoadUpdateRequestDto): LoadIdResponseDto = safeApiCall {
+    suspend fun updateLoadById(loadId: Long, request: LoadUpdateRequestDto): DocIdResponseDto = safeApiCall {
         api.putLoadById(loadId, request) }
 
     /**
@@ -57,9 +57,9 @@ class QueueRemoteDataSource @Inject constructor(
      *
      * @param loadId код заявки на отгрузку.
      * @param number номер заявки в очереди.
-     * @return [LoadIdResponseDto] при успехе.
+     * @return [DocIdResponseDto] при успехе.
      */
-    suspend fun updateQueueNumLoadById(loadId: Long, number: String) : LoadIdResponseDto = safeApiCall {
+    suspend fun updateQueueNumLoadById(loadId: Long, number: String) : DocIdResponseDto = safeApiCall {
         api.putQueueNumLoadById(loadId, number) }
 
     /**

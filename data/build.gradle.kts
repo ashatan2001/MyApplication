@@ -49,7 +49,6 @@ dependencies {
 
     // Hilt для Android
     implementation("com.google.dagger:hilt-android:2.58")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.14.0")
     ksp("com.google.dagger:hilt-compiler:2.58")
 
     // Timber
@@ -67,7 +66,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     // Тесты
-    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.14.0")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("io.mockk:mockk:1.13.10")
     testImplementation("org.mockito:mockito-inline:5.2.0")
