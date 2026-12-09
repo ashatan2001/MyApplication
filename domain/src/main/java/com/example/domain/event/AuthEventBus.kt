@@ -2,38 +2,70 @@ package com.example.domain.event
 
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Шина событий для обмена сообщениями между слоями приложения.
- * Используется для глобальных уведомлений, таких как принудительный выход из системы
- * при истечении сессии или удалении аккаунта.
+ * Шина событий аутентификации.
+ *
+ * Разделяет два семантически разных события:
+ * - [logoutEvents] — принудительное завершение сессии (истечение токена,
+ *   неудачный refresh). Требует показа сообщения пользователю.
+ * - [manualLogoutEvents] — выход по инициативе пользователя. Сообщение
+ *   не требуется; используется только для навигации на экран входа.
+ *
+ * Оба потока имеют replay = 1, чтобы событие не терялось, если подписчик
+ * подключается после эмитирования (например, Activity пересоздаётся).
  */
 interface AuthEventBus {
-    /**
-     * Поток событий, сигнализирующих о необходимости завершения сессии.
-     */
+    /** Принудительное завершение сессии (не по инициативе пользователя). */
     val logoutEvents: SharedFlow<Unit>
 
+    /** Выход по инициативе пользователя (кнопка «Выйти»). */
+    val manualLogoutEvents: SharedFlow<Unit>
+
     /**
-     * Отправляет событие о необходимости выхода из системы.
+     * Отправляет событие принудительного завершения сессии.
+     * Вызывается из TokenInterceptor / CookieJar при ошибке обновления токена.
      */
-    suspend fun notifyLogout()
+    suspend fun notifySessionExpired()
+
+    /**
+     * Отправляет событие ручного выхода.
+     * Вызывается из AuthRepository.logout() после успешной очистки.
+     */
+    suspend fun notifyManualLogout()
 }
 
 /**
  * Реализация [AuthEventBus] на основе [SharedFlow].
- * Является синглтоном в рамках Dagger Hilt, чтобы гарантировать единую точку
- * подписки для всех компонентов приложения.
+ *
+ * Синглтон Hilt гарантирует единую точку подписки для всех компонентов.
+ * Replay = 1 предотвращает потерю события при поздней подписке;
+ * extraBufferCapacity = 0 достаточен, так как emit неблокирующий
+ * при наличии replay-слота.
  */
 @Singleton
 class AuthEventBusImpl @Inject constructor() : AuthEventBus {
 
-    private val _logoutEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    override val logoutEvents: SharedFlow<Unit> = _logoutEvents
+    private val _logoutEvents = MutableSharedFlow<Unit>(
+        replay = 1,
+        extraBufferCapacity = 0
+    )
+    override val logoutEvents: SharedFlow<Unit> = _logoutEvents.asSharedFlow()
 
-    override suspend fun notifyLogout() {
+    private val _manualLogoutEvents = MutableSharedFlow<Unit>(
+        replay = 1,
+        extraBufferCapacity = 0
+    )
+    override val manualLogoutEvents: SharedFlow<Unit> = _manualLogoutEvents.asSharedFlow()
+
+    override suspend fun notifySessionExpired() {
         _logoutEvents.emit(Unit)
+    }
+
+    override suspend fun notifyManualLogout() {
+        _manualLogoutEvents.emit(Unit)
     }
 }

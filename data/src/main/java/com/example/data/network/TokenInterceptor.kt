@@ -61,7 +61,7 @@ class TokenInterceptor @Inject constructor(
         if (isRefreshRequest(request)) {
             Timber.e("Ошибка обновления токена: бесконечный цикл предотвращён")
             response.close()
-            cookieJar.clear()
+            cookieJar.clearAndNotifySessionExpired()
             return chain.proceed(request)
         }
 
@@ -78,13 +78,14 @@ class TokenInterceptor @Inject constructor(
                         response = chain.proceed(request)
                     } else {
                         Timber.w("Не удалось обновить токен. Код ответа: ${refreshResponse.code}")
-                        cookieJar.clear()
+                        cookieJar.clearAndNotifySessionExpired()
                     }
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Исключение при попытке обновления токена")
-                cookieJar.clear()
+                cookieJar.clearAndNotifySessionExpired()
             }
+
         }
         return response
     }

@@ -80,7 +80,7 @@ class TokenInterceptorTest {
         val request3 = mockWebServer.takeRequest()
         assertEquals("/api/secure-data", request3.path)
 
-        verify(exactly = 0) { mockCookieJar.clear() }
+        verify(exactly = 0) { mockCookieJar.`clearAndNotifySessionExpired()`() }
     }
 
     @Test
@@ -96,7 +96,7 @@ class TokenInterceptorTest {
         // Then
         assertEquals(419, response.code)
         assertEquals(2, mockWebServer.requestCount)
-        verify(exactly = 1) { mockCookieJar.clear() }
+        verify(exactly = 1) { mockCookieJar.`clearAndNotifySessionExpired()`() }
     }
 
     @Test
@@ -112,6 +112,6 @@ class TokenInterceptorTest {
         assertEquals(200, response.code)
         assertEquals("OK", response.body?.string())
         assertEquals(1, mockWebServer.requestCount)
-        verify(exactly = 0) { mockCookieJar.clear() }
+        verify(exactly = 0) { mockCookieJar.`clearAndNotifySessionExpired()`() }
     }
 }

@@ -214,28 +214,6 @@ class CustomCookieJar @Inject constructor(
     }
 
     /**
-     * Полностью очищает куки, сессию и оповещает приложение о выходе.
-     *
-     * Вызывается при:
-     * - неудачном обновлении токена в [com.example.data.network.TokenInterceptor];
-     * - ручном выходе пользователя из системы.
-     *
-     * Операция сериализуется через актор персистентности, поэтому не конфликтует
-     * с параллельным [saveFromResponse]: если после `clear()` пришёл `Set-Cookie`,
-     * он будет записан в DataStore (это корректное поведение OkHttp).
-     */
-    fun clear() {
-        // Сначала очищаем in-memory store — мгновенно.
-        cookieStore.clear()
-
-        // Планируем очистку DataStore. Clear сбрасывает debounce-таймер,
-        // чтобы выполниться как можно скорее (в отличие от Save).
-        scope.launch {
-            persistenceChannel.send(PersistenceCommand.Clear)
-        }
-    }
-
-    /**
      * Возвращает текущий access-токен из кук.
      *
      * @return Значение токена или null, если кука не найдена или истекла.
@@ -304,7 +282,7 @@ class CustomCookieJar @Inject constructor(
         }
         authLocalDataSource.clearSession()
         Timber.d("Cookie store and auth session fully cleared")
-        authEventBus.notifyLogout()
+        authEventBus.notifySessionExpired()
     }
 
     /**
@@ -338,6 +316,38 @@ class CustomCookieJar @Inject constructor(
         })
 
         Timber.d("Загружено ${cookieStore.size} хостов с куками из DataStore")
+    }
+
+    /**
+     * Очищает только куки и персистентное хранилище, НЕ отправляя события.
+     *
+     * Используется [AuthRepositoryImpl.clearLocalSession] для штатной очистки
+     * при logout/refresh-error, когда событие отправляет use-case слой.
+     */
+    fun clearCookiesOnly() {
+        cookieStore.clear()
+        scope.launch {
+            dataStore.edit { preferences ->
+                preferences.remove(COOKIES_KEY)
+            }
+            authLocalDataSource.clearSession()
+            Timber.d("Cookies cleared (no event emitted)")
+        }
+    }
+
+    /**
+     * Очищает куки и отправляет событие принудительного завершения сессии.
+     *
+     * Используется ТОЛЬКО из [TokenInterceptor] при неудачном обновлении
+     * токена, когда нет use-case слоя, способного отправить событие.
+     * Это единственный легитимный случай, когда data-слой сигнализирует
+     * о проблеме напрямую.
+     */
+    fun clearAndNotifySessionExpired() {
+        clearCookiesOnly()
+        scope.launch {
+            authEventBus.notifySessionExpired()
+        }
     }
 }
 

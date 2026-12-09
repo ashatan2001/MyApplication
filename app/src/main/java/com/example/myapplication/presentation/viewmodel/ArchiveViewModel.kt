@@ -3,6 +3,7 @@ package com.example.myapplication.presentation.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.domain.event.AuthEventBus
+import com.example.domain.model.Archive
 import com.example.domain.usecase.GetEventArchiveUseCase
 import com.example.domain.usecase.GetHandLoadArchiveUseCase
 import com.example.domain.util.CustomResult
@@ -18,6 +19,26 @@ import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import javax.inject.Inject
+
+/**
+ * Состояние UI для экрана архивов.
+ *
+ * Используется [StateFlow] для реактивного обновления UI:
+ * - [Loading] — отображается спиннер во время загрузки
+ * - [Success] — отображаются данные архива
+ * - [Error] — отображается сообщение об ошибке с возможностью retry
+ *
+ * @property isNetworkError Флаг для показа специфичного UI при ошибках сети
+ */
+sealed interface ArchiveUiState<out T> {
+    data object Loading : ArchiveUiState<Nothing>
+    data class Success<T>(
+        val archive: Archive<T>,
+        val isLoadingMore: Boolean = false,
+        val error: String? = null
+    ) : ArchiveUiState<T>
+    data class Error(val message: String, val isNetworkError: Boolean = false) : ArchiveUiState<Nothing>
+}
 
 /**
  * Унифицированный результат загрузки страницы архива.

@@ -1,131 +1,123 @@
 package com.example.data.repository
 
 import com.example.data.local.AuthLocalDataSource
-import com.example.data.mapper.toDomain
 import com.example.data.network.CustomCookieJar
 import com.example.data.remote.AuthRemoteDataSource
-import com.example.data.util.JwtParser
-import com.example.data.util.safeRepositoryCall
-import com.example.domain.exception.AuthenticationFailedException
-import com.example.domain.exception.NetworkConnectionException
-import com.example.domain.exception.ServerApiException
 import com.example.domain.model.AuthState
 import com.example.domain.model.AuthSuccess
 import com.example.domain.repository.AuthRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
- * Реализация [AuthRepository], объединяющая удалённый и локальный источники данных.
- * Отвечает за:
- * - Выполнение входа и маппинг инфраструктурных ошибок в доменные.
- * - Извлечение и сохранение данных пользователя из JWT-токена.
- * - Управление сессией (сохранение/очистка состояния авторизации).
- * - Гарантированную очистку локальных данных при выходе даже при ошибке сети.
+ * Реализация [AuthRepository].
+ *
+ * Отвечает исключительно за управление данными аутентификации:
+ * сетевые запросы, локальное хранилище, куки. Не отправляет события
+ * в шину — это ответственность use-case слоя.
+ *
+ * @param remoteDataSource Источник данных для сетевых операций аутентификации.
+ * @param localDataSource Локальное хранилище состояния сессии.
+ * @param cookieJar Управление куками аутентификации.
  */
+@Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val remoteDataSource: AuthRemoteDataSource,
     private val localDataSource: AuthLocalDataSource,
-    private val cookieJar: CustomCookieJar,
-    private val jwtParser: JwtParser
+    private val cookieJar: CustomCookieJar
 ) : AuthRepository {
 
+    private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
+
+    init {
+        // Восстанавливаем состояние из локального хранилища при старте.
+        // Если куки/токены отсутствуют — пользователь не авторизован.
+        val hasSession = cookieJar.getAccessToken() != null
+        _authState.value = if (hasSession) AuthState.Authenticated else AuthState.Unauthenticated
+    }
+
     /**
-     * Выполняет вход и сохраняет данные сессии локально.
-     * После успешного входа:
-     * - Извлекает userId из JWT-токена и сохраняет в локальное хранилище.
-     * - Сохраняет имя пользователя для отображения в UI.
-     * - Устанавливает флаг авторизации.
+     * Выполняет вход и сохраняет сессию.
      *
-     * @throws NetworkConnectionException при отсутствии сети.
-     * @throws AuthenticationFailedException при неверных учётных данных.
-     * @throws ServerApiException при бизнес-ошибке сервера.
+     * Сохраняет данные ответа в локальное хранилище через
+     * [AuthLocalDataSource.saveUserSession]. Метод является suspend,
+     * поэтому вызывается напрямую из suspend-функции login.
+     *
+     * @param username Логин пользователя.
+     * @param password Пароль пользователя.
+     * @return [AuthSuccess] с информацией об успешной авторизации.
      */
     override suspend fun login(username: String, password: String): AuthSuccess {
-        val dto = safeRepositoryCall(
-            contextMessage = "Ошибка при входе в систему",
-            onAuthError = {
-                // При ошибке авторизации очищаем локальные данные
-                cookieJar.clear()
-                localDataSource.clearSession()
-                Timber.w("Ошибка авторизации при входе, сессия очищена")
-            }
-        ) {
-            remoteDataSource.login(username, password)
-        }
-
-        // Извлекаем userId из JWT и сохраняем для последующих запросов
-        extractAndSaveUserId()
-
-        // Сохраняем данные пользователя для отображения без повторного запроса
-        val fullName = dto.fullName
-        localDataSource.savePersonName(fullName)
-        localDataSource.saveAuthState(true)
-        Timber.d("Вход выполнен успешно для пользователя: $fullName")
-
-        return dto.toDomain()
+        val response = remoteDataSource.login(username, password)
+        localDataSource.saveUserSession(response)
+        _authState.value = AuthState.Authenticated
+        return AuthSuccess(
+            fullName = response.fullName,
+            message = response.message
+        )
     }
 
     /**
-     * Обновляет токен сессии.
-     * Вызывается [TokenInterceptor] при получении 401/419.
+     * Обновляет токены доступа.
+     *
+     * Вызывается TokenInterceptor при 401/419. При ошибке очищает
+     * локальную сессию и переводит состояние в [AuthState.Unauthenticated].
+     * Событие для UI не отправляется — это делает вызывающий код.
      */
     override suspend fun refreshToken() {
-        remoteDataSource.refreshToken()
+        try {
+            remoteDataSource.refreshToken()
+        } catch (e: Exception) {
+            Timber.w(e, "Не удалось обновить токен, очищаем сессию")
+            clearLocalSession()
+        }
     }
 
     /**
-     * Завершает сессию пользователя.
-     * Пытается инвалидировать сессию на сервере. При сетевой ошибке
-     * всё равно очищает локальные данные, гарантируя выход.
+     * Завершает сессию: сетевой запрос + безусловная локальная очистка.
+     *
+     * Метод НЕ отправляет события в шину. Оркестрация (выбор типа события,
+     * навигация) — ответственность [com.example.domain.usecase.LogoutUseCase].
+     *
+     * CancellationException пробрасывается после очистки, чтобы не ломать
+     * структурированную конкурентность.
      */
     override suspend fun logout() {
         try {
             remoteDataSource.logout()
-        } catch (e: CancellationException) {
-            // Отмену coroutine MUST propagate — сначала гарантируем локальную очистку.
-            cookieJar.clear()
-            localDataSource.clearSession()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            clearLocalSession()
             throw e
         } catch (e: Exception) {
-            Timber.w(e, "Сетевая ошибка при выходе, выполняем локальную очистку")
-        } finally {
-            cookieJar.clear()
-            localDataSource.clearSession()
-            Timber.d("Сессия полностью очищена")
+            Timber.w(e, "Сетевой запрос на logout не удался, выполняем локальную очистку")
         }
+        clearLocalSession()
     }
 
     /**
-     * Реактивный поток состояния авторизации.
-     * Маппит булево значение из локального хранилища в [AuthState].
+     * Поток состояний авторизации.
+     *
+     * @return [Flow] состояний [AuthState]. Не завершается.
      */
-    override fun getAuthState(): Flow<AuthState> =
-        localDataSource.getAuthState().map { isAuthenticated ->
-            if (isAuthenticated) AuthState.Authenticated else AuthState.Unauthenticated
-        }
-
-    // region Private
+    override fun getAuthState(): Flow<AuthState> = _authState.asStateFlow()
 
     /**
-     * Извлекает userId из JWT-токена и сохраняет в локальное хранилище.
-     * При отсутствии токена или ошибке парсинга — логирует и пропускает.
+     * Очищает локальные данные сессии и обновляет состояние.
+     *
+     * Является suspend-функцией, потому что [AuthLocalDataSource.clearSession]
+     * выполняет асинхронную операцию с DataStore. Все вызывающие методы
+     * ([login], [logout], [refreshToken]) сами являются suspend, поэтому
+     * вызов корректен без дополнительных обёрток.
+     *
+     * Не отправляет события в шину — это ответственность use-case слоя.
      */
-    private suspend fun extractAndSaveUserId() {
-        val token = cookieJar.getAccessToken()
-        token?.let { jwt ->
-            val userId = jwtParser.getUserIdFromToken(jwt)
-            if (userId != null) {
-                localDataSource.savePersonId(userId)
-                Timber.d("UserId $userId извлечён из JWT")
-            } else {
-                Timber.w("Не удалось извлечь userId из JWT")
-            }
-        } ?: Timber.w("Access-токен не найден после входа")
+    internal suspend fun clearLocalSession() {
+        cookieJar.clearCookiesOnly()
+        localDataSource.clearSession()
+        _authState.value = AuthState.Unauthenticated
     }
-
-    // endregion
 }
