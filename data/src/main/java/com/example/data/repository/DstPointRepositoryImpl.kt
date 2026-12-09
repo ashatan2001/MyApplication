@@ -3,6 +3,7 @@ package com.example.data.repository
 import com.example.data.local.AuthLocalDataSource
 import com.example.data.mapper.toDomain
 import com.example.data.remote.DstPointRemoteDataSource
+import com.example.data.util.SessionCleaner
 import com.example.data.util.safeRepositoryCall
 import com.example.domain.exception.DstPointNotFoundException
 import com.example.domain.model.DstPoint
@@ -13,13 +14,13 @@ import javax.inject.Singleton
 @Singleton
 class DstPointRepositoryImpl @Inject constructor(
     private val remoteDataSource: DstPointRemoteDataSource,
-    private val localDataSource: AuthLocalDataSource
+    private val sessionCleaner: SessionCleaner
 ) : DstPointRepository {
 
     override suspend fun getDstPoint(zoneId: Int): DstPoint {
         val dto = safeRepositoryCall(
             contextMessage = "Ошибка при получении точки выгрузки бетона",
-            onAuthError = { localDataSource.clearSession() },
+            onAuthError = { sessionCleaner.clear() },
             notFoundMapper = {
                 DstPointNotFoundException(
                     zone = zoneId,
@@ -35,7 +36,7 @@ class DstPointRepositoryImpl @Inject constructor(
     override suspend fun getDstPointList(): List<DstPoint> {
         val dto = safeRepositoryCall(
             contextMessage = "Ошибка при получении списка точек выгрузки бетона",
-            onAuthError = { localDataSource.clearSession() }
+            onAuthError = { sessionCleaner.clear() }
         ) {
             remoteDataSource.getDstPointList()
         }

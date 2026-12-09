@@ -27,7 +27,7 @@ class BucketRemoteDataSource @Inject constructor(
      * @param id код бетоновозной телеги.
      */
     suspend fun openBucket(id: Int) {
-        safeApiCall<Unit> { api.putBucketOpen(id) }
+        safeApiCall(emptyValue = Unit) { api.putBucketOpen(id) }
     }
 
     /**
@@ -36,6 +36,6 @@ class BucketRemoteDataSource @Inject constructor(
      * @param id код бетоновозной телеги.
      */
     suspend fun closeBucket(id: Int) {
-        safeApiCall { api.putBucketClose(id) }
+        safeApiCall(emptyValue = Unit) { api.putBucketClose(id) }
     }
 }

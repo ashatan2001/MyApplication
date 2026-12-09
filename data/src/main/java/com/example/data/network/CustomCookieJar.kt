@@ -319,10 +319,10 @@ class CustomCookieJar @Inject constructor(
     }
 
     /**
-     * Очищает только куки и персистентное хранилище, НЕ отправляя события.
+     * Очищает только куки: in-memory хранилище и персистентный DataStore.
      *
-     * Используется [AuthRepositoryImpl.clearLocalSession] для штатной очистки
-     * при logout/refresh-error, когда событие отправляет use-case слой.
+     * Не трогает профиль и не отправляет события — полную очистку сессии
+     * оркестрирует [com.example.data.util.SessionCleaner].
      */
     fun clearCookiesOnly() {
         cookieStore.clear()
@@ -330,8 +330,7 @@ class CustomCookieJar @Inject constructor(
             dataStore.edit { preferences ->
                 preferences.remove(COOKIES_KEY)
             }
-            authLocalDataSource.clearSession()
-            Timber.d("Cookies cleared (no event emitted)")
+            Timber.d("Куки очищены (без события)")
         }
     }
 

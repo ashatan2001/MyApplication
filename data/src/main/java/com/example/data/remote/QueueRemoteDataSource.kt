@@ -68,6 +68,6 @@ class QueueRemoteDataSource @Inject constructor(
      * @param loadId код заявки на отгрузку.
      */
     suspend fun deleteLoadById(loadId: Long) {
-        safeApiCall { api.deleteLoadById(loadId) }
+        safeApiCall(emptyValue = Unit) { api.deleteLoadById(loadId) }
     }
 }

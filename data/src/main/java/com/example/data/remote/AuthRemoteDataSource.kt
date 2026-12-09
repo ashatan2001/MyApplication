@@ -27,17 +27,23 @@ class AuthRemoteDataSource @Inject constructor(
         return safeApiCall { api.login(requestDto) }
     }
 
-    /** Обновляет токен сессии. Вызывается из [TokenInterceptor]. */
+    /**
+     * Обновляет токен сессии.
+     *
+     * Передаёт emptyValue = Unit, так как сервер отвечает 204 No Content
+     * без тела; без этого safeApiCall бросил бы NoDataException при успехе.
+     */
     suspend fun refreshToken() {
-        safeApiCall<Unit> { api.refreshToken() }
+        safeApiCall(emptyValue = Unit) { api.refreshToken() }
     }
 
     /**
      * Инвалидирует сессию на сервере.
+     *
      * При сетевой ошибке исключение пробрасывается в репозиторий,
      * который всё равно выполняет локальную очистку.
      */
     suspend fun logout() {
-        safeApiCall<Unit> { api.logout() }
+        safeApiCall(emptyValue = Unit) { api.logout() }
     }
 }
