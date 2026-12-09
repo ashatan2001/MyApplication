@@ -106,13 +106,16 @@ fun NavGraph(
     LaunchedEffect(authState, serverUrl, currentRoute) {
         if (!isAuthResolved || !isServerUrlResolved) return@LaunchedEffect
 
+        // Сохраняем в локальную переменную для smart cast
+        val url = serverUrl ?: ""
+
         when {
-            // Сервер действительно не настроен → экран настроек
-            !hasServerUrl && currentRoute == Routers.Splash.route -> {
+            // URL действительно пустой → экран настроек (ОБЯЗАТЕЛЬНО)
+            url.isEmpty() && currentRoute == Routers.Splash.route -> {
                 navController.navigateClearingBackStack(Routers.Settings.route)
             }
-            // Сервер есть, входа нет → экран авторизации
-            hasServerUrl && authState is AuthState.Unauthenticated &&
+            // URL есть, входа нет → экран авторизации
+            url.isNotEmpty() && authState is AuthState.Unauthenticated &&
                     currentRoute == Routers.Splash.route -> {
                 navController.navigateClearingBackStack(Routers.UserAuth.route)
             }
@@ -120,8 +123,8 @@ fun NavGraph(
             authState is AuthState.Authenticated && currentRoute == Routers.Splash.route -> {
                 navController.navigateClearingBackStack(Routers.MainShell.route)
             }
-            // Сессия истекла/завершена внутри защищённой зоны → экран входа
-            hasServerUrl && authState is AuthState.Unauthenticated &&
+            // Сессия истекла внутри защищённой зоны → экран входа
+            url.isNotEmpty() && authState is AuthState.Unauthenticated &&
                     currentRoute == Routers.MainShell.route -> {
                 navController.navigateClearingBackStack(Routers.UserAuth.route)
             }

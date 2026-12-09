@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.data.BuildConfig
+import com.example.data.network.HeadersInterceptor
 import com.example.domain.exception.NetworkConnectionException
 import com.example.domain.exception.ServerApiException
 import com.example.domain.repository.SettingsRepository
@@ -15,97 +15,132 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import timber.log.Timber
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
-/**
- * Делегат для создания отдельного экземпляра DataStore для настроек приложения.
- * Имя отличается от [com.example.data.di.NetworkModule], где хранятся куки аутентификации.
- */
+/** Делегат DataStore для настроек приложения (отдельно от хранилища кук). */
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "app_settings")
 
 /**
- * Реализация репозитория настроек с использованием Jetpack DataStore.
- * Хранит пользовательский URL сервера. Если значение не задано,
- * возвращается [BuildConfig.BASE_URL].
+ * Реализация репозитория настроек на Jetpack DataStore.
+ *
+ * Хранит пользовательский URL сервера и умеет проверять его доступность
+ * реальным запросом к существующему эндпоинту API.
  *
  * @param context Контекст приложения для доступа к DataStore.
+ * @param headersInterceptor Добавляет заголовок Accept с версией API.
  */
 class SettingsRepositoryImpl @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val headersInterceptor: HeadersInterceptor
 ) : SettingsRepository {
 
     /** Ключ для хранения URL сервера в DataStore. */
-    private val SERVER_URL_KEY = stringPreferencesKey("server_url")
+    private val serverUrlKey = stringPreferencesKey("server_url")
+
+    private companion object {
+        /**
+         * Эндпоинт-«пробник»: существует на сервере и отвечает даже без сессии.
+         * Корень "/" не используется — там нет маршрута, сервер вернёт 404.
+         */
+        const val PROBE_PATH = "auth/get-token"
+
+        /**
+         * Коды, доказывающие, что API развёрнут и отвечает.
+         * 401/403/419 означают «нет авторизации», но сервер при этом полностью доступен.
+         */
+        val ALIVE_CODES = setOf(200, 204, 401, 403, 419)
+    }
 
     /**
-     * Поток с текущим URL сервера.
-     * Если пользователь не задал свой URL, возвращается [BuildConfig.BASE_URL].
+     * HTTP-клиент исключительно для проверки доступности.
+     *
+     * Намеренно НЕ содержит DynamicBaseUrlInterceptor: тот подменил бы хост
+     * на сохранённый в DataStore, и проверялся бы старый адрес вместо введённого.
+     * HeadersInterceptor нужен, чтобы сервер получил корректную версию API.
      */
+    private val probeClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(10, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
+            .addInterceptor(headersInterceptor)
+            .build()
+    }
+
+    /** Поток с текущим URL сервера (пустая строка, если адрес ещё не задан). */
     override val serverUrl: Flow<String> = context.settingsDataStore.data
-        .map { preferences ->
-            preferences[SERVER_URL_KEY] ?: BuildConfig.BASE_URL
-        }
+        .map { preferences -> preferences[serverUrlKey].orEmpty() }
 
     /**
-     * Сохраняет новый URL сервера.
-     * Автоматически добавляет завершающий слэш, если он отсутствует.
+     * Сохраняет новый URL сервера, добавляя завершающий слэш при необходимости.
      *
      * @param url Новый адрес сервера.
      */
     override suspend fun saveServerUrl(url: String) {
-        val normalizedUrl = if (url.endsWith("/")) url else "$url/"
-        context.settingsDataStore.edit { preferences ->
-            preferences[SERVER_URL_KEY] = normalizedUrl
-        }
+        val normalizedUrl = normalizeUrl(url)
+        context.settingsDataStore.edit { it[serverUrlKey] = normalizedUrl }
     }
 
-    /**
-     * Сбрасывает URL к значению по умолчанию, удаляя сохранённое значение.
-     */
+    /** Сбрасывает URL, удаляя сохранённое значение. */
     override suspend fun resetToDefault() {
-        context.settingsDataStore.edit { preferences ->
-            preferences.remove(SERVER_URL_KEY)
-        }
+        context.settingsDataStore.edit { it.remove(serverUrlKey) }
     }
 
     /**
-     * Проверяет доступность сервера по указанному URL.
-     * Использует стандартный [HttpURLConnection] для выполнения HEAD-запроса,
-     * что позволяет избежать необходимости модификации Hilt-модуля для инъекции OkHttpClient.
+     * Проверяет доступность API по указанному адресу.
      *
-     * @param url Адрес сервера для проверки.
+     * Выполняет GET к [PROBE_PATH] с заголовком версии API. Успехом считаются
+     * коды из [ALIVE_CODES]: они подтверждают, что сервер жив и маршрут существует.
+     * 404 на этом пути означает неверный базовый адрес (например, забыт префикс).
+     *
+     * @param url Адрес сервера, введённый пользователем (схема необязательна).
+     * @throws NetworkConnectionException при сетевой ошибке или некорректном адресе.
+     * @throws ServerApiException если сервер ответил неожиданным кодом.
      */
     override suspend fun testConnection(url: String) = withContext(Dispatchers.IO) {
-        val connection = try {
-            URL(url).openConnection() as HttpURLConnection
-        } catch (e: Exception) {
-            throw NetworkConnectionException("Некорректный URL или отсутствие сети", e)
-        }
+        val baseUrl = normalizeUrl(url).toHttpUrlOrNull()
+            ?: throw NetworkConnectionException("Некорректный адрес сервера: $url")
+
+        val probeUrl = baseUrl.newBuilder().addPathSegments(PROBE_PATH).build()
+        val request = Request.Builder().url(probeUrl).get().build()
 
         try {
-            connection.requestMethod = "HEAD"
-            connection.connectTimeout = 5000 // 5 секунд на установку соединения
-            connection.readTimeout = 5000    // 5 секунд на ожидание ответа
-
-            val responseCode = connection.responseCode
-
-            if (responseCode !in 200..299) {
-                throw ServerApiException("Сервер недоступен, код ответа: $responseCode")
+            probeClient.newCall(request).execute().use { response ->
+                Timber.d("Проверка сервера $probeUrl → HTTP ${response.code}")
+                if (response.code !in ALIVE_CODES) {
+                    throw ServerApiException(
+                        "Сервер ответил HTTP ${response.code}. Проверьте адрес и версию API"
+                    )
+                }
             }
-        } catch (e: java.net.SocketTimeoutException) {
+        } catch (e: SocketTimeoutException) {
             throw NetworkConnectionException("Превышено время ожидания ответа от сервера", e)
-        } catch (e: java.net.UnknownHostException) {
+        } catch (e: UnknownHostException) {
             throw NetworkConnectionException("Хост не найден. Проверьте адрес сервера", e)
-        } catch (e: Exception) {
-            if (e !is ServerApiException && e !is NetworkConnectionException) {
-                throw NetworkConnectionException("Ошибка сети: ${e.message}", e)
-            } else {
-                throw e
-            }
-        } finally {
-            connection.disconnect()
+        } catch (e: IOException) {
+            throw NetworkConnectionException("Не удалось соединиться с сервером: ${e.message}", e)
         }
+    }
+
+    /**
+     * Нормализует введённый адрес: подставляет схему http:// и завершающий слэш.
+     *
+     * @param raw Строка, введённая пользователем.
+     * @return Нормализованный адрес.
+     */
+    private fun normalizeUrl(raw: String): String {
+        val trimmed = raw.trim()
+        val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://"))
+            trimmed else "http://$trimmed"
+        return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
     }
 }

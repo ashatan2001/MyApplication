@@ -1,6 +1,5 @@
 package com.example.myapplication.presentation.ui
 
-import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -11,12 +10,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.ComponentSize
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
+import com.example.myapplication.presentation.viewmodel.OperationState
 import com.example.myapplication.presentation.viewmodel.ServerConnectionStatus
 import com.example.myapplication.presentation.viewmodel.SettingsEvent
-import com.example.myapplication.presentation.viewmodel.SettingsUiState
 import com.example.myapplication.presentation.viewmodel.SettingsViewModel
 
 /**
@@ -27,9 +27,9 @@ import com.example.myapplication.presentation.viewmodel.SettingsViewModel
  * новых запросов благодаря DynamicBaseUrlInterceptor.
  *
  * Экран поддерживает два режима отображения, чтобы избежать «двойной верхней панели»:
- * - автономный ([showTopBar] = true): переход из корневого графа (Splash / экран
+ * - **автономный** ([showTopBar] = true): переход из корневого графа (Splash / экран
  *   авторизации) — экран сам рисует [Scaffold] с [TopAppBar] и кнопкой «Назад»;
- * - встроенный ([showTopBar] = false): переход из MainShell — экран рисует только
+ * - **встроенный** ([showTopBar] = false): переход из MainShell — экран рисует только
  *   контент, а верхнюю панель и стрелку «Назад» предоставляет оболочка.
  *
  * После успешного сохранения URL отправляется событие [SettingsEvent.NavigateToAuth]
@@ -48,20 +48,26 @@ fun SettingsScreen(
     showTopBar: Boolean = true,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentUrl by viewModel.currentUrl.collectAsStateWithLifecycle()
+    val operationState by viewModel.operationState.collectAsStateWithLifecycle()
     val connectionStatus by viewModel.connectionStatus.collectAsStateWithLifecycle()
 
     /** Локальное состояние текстового поля ввода URL. */
     var urlInput by remember { mutableStateOf("") }
 
-    // Определяем, есть ли уже сохранённый URL (для показа кнопки «Назад»)
-    val hasSavedUrl = (uiState as? SettingsUiState.Success)?.currentUrl?.isNotBlank() == true
+    /** Флаг, сохранён ли уже URL (для показа кнопки «Назад» и изменения текста кнопки). */
+    val hasSavedUrl = currentUrl.isNotBlank()
 
-    // Синхронизируем локальное поле ввода с состоянием из ViewModel
-    LaunchedEffect(uiState) {
-        if (uiState is SettingsUiState.Success) {
-            urlInput = (uiState as SettingsUiState.Success).currentUrl
-        }
+    /**
+     * Флаг блокировки кнопок во время операций.
+     * Кнопки должны быть заблокированы при сохранении, сбросе или проверке подключения.
+     */
+    val isOperationInProgress = operationState is OperationState.Saving ||
+            operationState is OperationState.Testing
+
+    // Синхронизируем локальное поле ввода с состоянием из DataStore
+    LaunchedEffect(currentUrl) {
+        urlInput = currentUrl
     }
 
     // Обработка событий навигации
@@ -104,7 +110,7 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 singleLine = true,
-                enabled = uiState !is SettingsUiState.Saving && uiState !is SettingsUiState.Testing
+                enabled = !isOperationInProgress
             )
 
             // Индикатор статуса подключения
@@ -112,6 +118,7 @@ fun SettingsScreen(
                 is ServerConnectionStatus.NotChecked -> {
                     // Не отображаем ничего, если проверка не выполнялась
                 }
+
                 is ServerConnectionStatus.Checking -> {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -128,6 +135,7 @@ fun SettingsScreen(
                         )
                     }
                 }
+
                 is ServerConnectionStatus.Connected -> {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -146,6 +154,7 @@ fun SettingsScreen(
                         )
                     }
                 }
+
                 is ServerConnectionStatus.Disconnected -> {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -166,8 +175,8 @@ fun SettingsScreen(
                 }
             }
 
-            // Отображение ошибок валидации и сохранения
-            if (uiState is SettingsUiState.Error) {
+            // Отображение ошибок сохранения/сброса
+            if (operationState is OperationState.Error) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
@@ -179,7 +188,7 @@ fun SettingsScreen(
                         tint = MaterialTheme.colorScheme.error
                     )
                     Text(
-                        text = (uiState as SettingsUiState.Error).message,
+                        text = (operationState as OperationState.Error).message,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -197,7 +206,7 @@ fun SettingsScreen(
                 OutlinedButton(
                     onClick = { viewModel.testConnection(urlInput) },
                     modifier = Modifier.weight(1f),
-                    enabled = urlInput.isNotBlank() && uiState !is SettingsUiState.Saving && uiState !is SettingsUiState.Testing
+                    enabled = urlInput.isNotBlank() && !isOperationInProgress
                 ) {
                     Icon(
                         AppIcons.Default.Wifi,
@@ -212,7 +221,7 @@ fun SettingsScreen(
                 OutlinedButton(
                     onClick = { viewModel.resetToDefault() },
                     modifier = Modifier.weight(1f),
-                    enabled = uiState !is SettingsUiState.Saving && uiState !is SettingsUiState.Testing
+                    enabled = !isOperationInProgress
                 ) {
                     Icon(
                         AppIcons.Default.Refresh,
@@ -228,9 +237,9 @@ fun SettingsScreen(
             Button(
                 onClick = { viewModel.saveUrl(urlInput) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = urlInput.isNotBlank() && uiState !is SettingsUiState.Saving && uiState !is SettingsUiState.Testing
+                enabled = urlInput.isNotBlank() && !isOperationInProgress
             ) {
-                if (uiState is SettingsUiState.Saving) {
+                if (operationState is OperationState.Saving) {
                     // Компактный индикатор внутри кнопки — размер иконки кнопки.
                     CircularProgressIndicator(
                         modifier = Modifier.size(IconSize.Sm),

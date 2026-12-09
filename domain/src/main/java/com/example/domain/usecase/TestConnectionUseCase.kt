@@ -6,10 +6,12 @@ import com.example.domain.util.CustomResult
 import javax.inject.Inject
 
 /**
- * UseCase для проверки доступности сервера по указанному URL.
- * Инкапсулирует бизнес-логику тестирования подключения и маппинг исключений.
+ * UseCase проверки доступности сервера.
  *
- * @param settingsRepository Реализация [SettingsRepository] для выполнения сетевой проверки.
+ * Сохраняет тип доменного исключения, чтобы UI мог показать осмысленное сообщение
+ * (нет сети / хост не найден / сервер вернул ошибку).
+ *
+ * @param settingsRepository Репозиторий настроек, выполняющий сетевую проверку.
  */
 class TestConnectionUseCase @Inject constructor(
     private val settingsRepository: SettingsRepository
@@ -18,15 +20,16 @@ class TestConnectionUseCase @Inject constructor(
      * Выполняет проверку подключения к указанному URL.
      *
      * @param url Адрес сервера для проверки.
-     * @return [CustomResult] содержащий [Unit] при успехе или обернутую ошибку.
+     * @return [CustomResult.Success] при доступности сервера, иначе [CustomResult.Error].
      */
-    suspend operator fun invoke(url: String): CustomResult<Unit> {
-        return try {
-            settingsRepository.testConnection(url)
-            CustomResult.Success(Unit)
-        } catch (e: Exception) {
-            // Преобразуем все исключения в AppException для единой обработки в UI
-            CustomResult.Error(AppException(message = e.message ?: "Ошибка подключения", cause = e))
-        }
+    suspend operator fun invoke(url: String): CustomResult<Unit> = try {
+        settingsRepository.testConnection(url)
+        CustomResult.Success(Unit)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e                                   // отмену корутины не глотаем
+    } catch (e: AppException) {
+        CustomResult.Error(e)         // сохраняем NetworkConnectionException / ServerApiException
+    } catch (e: Exception) {
+        CustomResult.Error(AppException(message = e.message ?: "Ошибка подключения", cause = e))
     }
 }

@@ -12,61 +12,23 @@ import com.example.domain.util.CustomResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
 /**
- * Состояния экрана настроек сервера.
- */
-sealed class SettingsUiState {
-    /** Загрузка текущих настроек */
-    data object Loading : SettingsUiState()
-
-    /** Успешная загрузка с текущим URL */
-    data class Success(val currentUrl: String) : SettingsUiState()
-
-    /** Процесс сохранения */
-    data object Saving : SettingsUiState()
-
-    /** Процесс проверки подключения */
-    data object Testing : SettingsUiState()
-
-    /** Ошибка с сообщением */
-    data class Error(val message: String) : SettingsUiState()
-}
-
-/**
- * Статус подключения к серверу для UI-индикатора.
- */
-sealed class ServerConnectionStatus {
-    /** Подключение не проверялось */
-    data object NotChecked : ServerConnectionStatus()
-
-    /** Проверка выполняется */
-    data object Checking : ServerConnectionStatus()
-
-    /** Сервер доступен */
-    data object Connected : ServerConnectionStatus()
-
-    /** Сервер недоступен */
-    data class Disconnected(val error: String) : ServerConnectionStatus()
-}
-
-/**
- * Одноразовые события для навигации из экрана настроек.
- */
-sealed class SettingsEvent {
-    /** URL успешно сохранен, можно переходить к авторизации */
-    data object NavigateToAuth : SettingsEvent()
-}
-
-/**
  * ViewModel для управления состоянием экрана настроек сервера.
- * Использует отдельные UseCase для каждой операции, соблюдая принципы чистой архитектуры.
+ *
+ * Архитектура состояния:
+ * - [currentUrl] — актуальный URL из DataStore (только для отображения в поле ввода)
+ * - [operationState] — состояние операций (сохранение, сброс, проверка подключения)
+ * - [connectionStatus] — статус подключения к серверу (для UI-индикатора)
+ * - [events] — одноразовые события навигации
  *
  * @param observeServerUrlUseCase UseCase для наблюдения за URL.
  * @param saveServerUrlUseCase UseCase для сохранения URL.
@@ -81,59 +43,74 @@ class SettingsViewModel @Inject constructor(
     private val testConnectionUseCase: TestConnectionUseCase
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<SettingsUiState>(SettingsUiState.Loading)
-    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    /**
+     * Текущий URL сервера из DataStore.
+     * Используется ТОЛЬКО для отображения в поле ввода, не для управления состоянием.
+     * Инициализируется пустой строкой, затем получает реальное значение из DataStore.
+     */
+    val currentUrl: StateFlow<String> = observeServerUrlUseCase()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
+    /**
+     * Состояние операций (сохранение, сброс, проверка подключения).
+     * Управляется вручную, НЕ перезаписывается collect из DataStore.
+     */
+    private val _operationState = MutableStateFlow<OperationState>(OperationState.Idle)
+    val operationState: StateFlow<OperationState> = _operationState.asStateFlow()
+
+    /**
+     * Статус подключения к серверу для UI-индикатора.
+     * Обновляется только при вызове [testConnection].
+     */
     private val _connectionStatus = MutableStateFlow<ServerConnectionStatus>(ServerConnectionStatus.NotChecked)
     val connectionStatus: StateFlow<ServerConnectionStatus> = _connectionStatus.asStateFlow()
 
+    /**
+     * Канал для одноразовых событий навигации.
+     * Использует [Channel.BUFFERED] для гарантии доставки даже если подписчик не активен.
+     */
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    init {
-        loadCurrentSettings()
-    }
-
-    /**
-     * Загружает текущие настройки сервера из репозитория.
-     */
-    private fun loadCurrentSettings() {
-        viewModelScope.launch {
-            observeServerUrlUseCase().collect { url ->
-                _uiState.value = SettingsUiState.Success(url)
-            }
-        }
-    }
-
     /**
      * Сохраняет новый URL сервера.
-     * После успешного сохранения отправляет событие для навигации на экран авторизации.
+     *
+     * При успехе отправляет событие [SettingsEvent.NavigateToAuth] для перехода
+     * на экран авторизации. При ошибке устанавливает [OperationState.Error].
      *
      * @param url Новый адрес сервера.
      */
     fun saveUrl(url: String) {
         viewModelScope.launch {
-            _uiState.value = SettingsUiState.Saving
+            _operationState.value = OperationState.Saving
             try {
                 saveServerUrlUseCase(url)
-                // Отправляем событие для навигации на экран авторизации
                 _events.send(SettingsEvent.NavigateToAuth)
             } catch (e: Exception) {
-                _uiState.value = SettingsUiState.Error(e.message ?: "Ошибка сохранения")
+                Timber.e(e, "Ошибка сохранения URL")
+                _operationState.value = OperationState.Error(e.message ?: "Ошибка сохранения")
+            } finally {
+                _operationState.value = OperationState.Idle
             }
         }
     }
 
     /**
      * Сбрасывает URL сервера к значению по умолчанию.
+     *
+     * При успехе [currentUrl] автоматически обновится через DataStore.
+     * При ошибке устанавливает [OperationState.Error].
      */
     fun resetToDefault() {
         viewModelScope.launch {
+            _operationState.value = OperationState.Saving
             try {
                 resetServerUrlUseCase()
-                // StateFlow из loadCurrentSettings сам обновит UI
             } catch (e: Exception) {
-                _uiState.value = SettingsUiState.Error(e.message ?: "Ошибка сброса")
+                Timber.e(e, "Ошибка сброса URL")
+                _operationState.value = OperationState.Error(e.message ?: "Ошибка сброса")
+            } finally {
+                _operationState.value = OperationState.Idle
             }
         }
     }
@@ -141,33 +118,88 @@ class SettingsViewModel @Inject constructor(
     /**
      * Тестирует подключение к указанному URL через [TestConnectionUseCase].
      *
+     * Устанавливает [OperationState.Testing] на время проверки, чтобы заблокировать
+     * другие кнопки. Обновляет [connectionStatus] для отображения результата.
+     *
      * @param url URL для проверки.
      */
     fun testConnection(url: String) {
         viewModelScope.launch {
             Timber.d("Начало проверки подключения к: $url")
+            _operationState.value = OperationState.Testing
             _connectionStatus.value = ServerConnectionStatus.Checking
 
-            val result = testConnectionUseCase(url)
+            try {
+                val result = testConnectionUseCase(url)
 
-            when (result) {
-                is CustomResult.Success -> {
-                    Timber.d("Подключение успешно установлено")
-                    _connectionStatus.value = ServerConnectionStatus.Connected
-                }
-                is CustomResult.Error -> {
-                    val e = result.exception
-                    Timber.e(e, "Ошибка при проверке подключения")
-
-                    val errorMessage = when (e) {
-                        is NetworkConnectionException -> "Нет подключения к интернету или хост не найден"
-                        is ServerApiException -> e.message ?: "Сервер вернул ошибку"
-                        else -> e.message ?: "Неизвестная ошибка"
+                when (result) {
+                    is CustomResult.Success -> {
+                        Timber.d("Подключение успешно установлено")
+                        _connectionStatus.value = ServerConnectionStatus.Connected
                     }
+                    is CustomResult.Error -> {
+                        val e = result.exception
+                        Timber.e(e, "Ошибка при проверке подключения")
 
-                    _connectionStatus.value = ServerConnectionStatus.Disconnected(errorMessage)
+                        val errorMessage = when (e) {
+                            is NetworkConnectionException -> "Нет подключения к интернету или хост не найден"
+                            is ServerApiException -> e.message ?: "Сервер вернул ошибку"
+                            else -> e.message ?: "Неизвестная ошибка"
+                        }
+
+                        _connectionStatus.value = ServerConnectionStatus.Disconnected(errorMessage)
+                    }
                 }
+            } finally {
+                _operationState.value = OperationState.Idle
             }
         }
     }
+}
+
+/**
+ * Состояние операций (сохранение, сброс, проверка подключения).
+ *
+ * Отдельно от [SettingsViewModel.currentUrl], чтобы изменения в DataStore не перезаписывали
+ * промежуточные состояния (Saving/Testing/Error).
+ */
+sealed class OperationState {
+    /** Нет активной операции. Кнопки разблокированы. */
+    data object Idle : OperationState()
+
+    /** Выполняется сохранение или сброс URL. */
+    data object Saving : OperationState()
+
+    /** Выполняется проверка подключения к серверу. */
+    data object Testing : OperationState()
+
+    /** Операция завершилась с ошибкой. */
+    data class Error(val message: String) : OperationState()
+}
+
+/**
+ * Статус подключения к серверу для UI-индикатора.
+ *
+ * Отображается под полем ввода URL после нажатия кнопки "Проверить".
+ */
+sealed class ServerConnectionStatus {
+    /** Подключение не проверялось. Индикатор скрыт. */
+    data object NotChecked : ServerConnectionStatus()
+
+    /** Проверка выполняется. Отображается прогресс-индикатор. */
+    data object Checking : ServerConnectionStatus()
+
+    /** Сервер доступен. Отображается зелёная галочка. */
+    data object Connected : ServerConnectionStatus()
+
+    /** Сервер недоступен. Отображается красная ошибка. */
+    data class Disconnected(val error: String) : ServerConnectionStatus()
+}
+
+/**
+ * Одноразовые события для навигации из экрана настроек.
+ */
+sealed class SettingsEvent {
+    /** URL успешно сохранен, можно переходить к авторизации. */
+    data object NavigateToAuth : SettingsEvent()
 }

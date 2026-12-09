@@ -1,7 +1,5 @@
 package com.example.myapplication.presentation.ui
 
-import LoadBucket.LoadBucket
-import UnloadBucket.UnloadBucket
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -25,6 +23,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.model.Bucket
 import com.example.domain.model.DstPoint
 import com.example.myapplication.presentation.icon.AppIcons
+import com.example.myapplication.presentation.icon.LoadBucket
+import com.example.myapplication.presentation.icon.UnloadBucket
 import com.example.myapplication.presentation.util.AppAlpha.ArrivalHightlight
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing

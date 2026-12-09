@@ -41,14 +41,14 @@ class DynamicBaseUrlInterceptor @Inject constructor(
 
     /**
      * Кэшированный актуальный URL.
-     * Инициализируется значением из [BuildConfig] на случай ранних запросов
+     * Инициализируется пустой строкой на случай ранних запросов
      * до завершения первой загрузки из DataStore.
      *
      * Аннотация [@Volatile] гарантирует видимость изменений между потоками:
      * collect работает в [Dispatchers.IO], а [intercept] вызывается в потоках OkHttp.
      */
     @Volatile
-    private var cachedBaseUrl: String = BuildConfig.BASE_URL
+    private var cachedBaseUrl: String = ""
 
     init {
         // Асинхронно обновляем кэш при любом изменении в DataStore
