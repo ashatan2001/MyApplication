@@ -315,7 +315,7 @@ class DstPointListViewModel @Inject constructor(
      * @param buckets Полный список телег, полученный очередным опросом.
      */
     private fun updateArrivedBuckets(buckets: List<Bucket>) {
-        val atPoints = buckets.filter { it.isAtDstPoint() }
+        val atPoints = buckets.filter { it.canControlUnloading }
         val idsByZone: Map<Int, Set<Int>> = atPoints
             .groupBy { it.zoneNumber }
             .mapValues { (_, zoneBuckets) -> zoneBuckets.map { it.id }.toSet() }
@@ -352,19 +352,6 @@ class DstPointListViewModel @Inject constructor(
                 )
             }
     }
-
-    /**
-     * Признак «телега прибыла на точку выгрузки и ещё не завершила разгрузку».
-     *
-     * Критерии:
-     * - есть активная заявка на отгрузку ([Bucket.loadId] != 0);
-     * - текущий участок совпадает с участком назначения — телега физически
-     *   находится в зоне своей точки выгрузки, а не проезжает мимо;
-     * - разгрузка ещё не завершена ([Bucket.departDate] == null) — после
-     *   завершения кнопка скрывается, даже если телега ещё стоит в зоне.
-     */
-    private fun Bucket.isAtDstPoint(): Boolean =
-        loadId != 0L && zoneNumber == dstZone && departDate == null
 
     /**
      * Возвращает наименование точки выгрузки для текста уведомления.
