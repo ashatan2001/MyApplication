@@ -4,47 +4,49 @@ import timber.log.Timber
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.util.Locale
 
 /**
- * Централизованное хранилище форматтеров дат для всего data-слоя.
- * Сервер использует единый формат "dd.MM.yyyy HH:mm:ss" во всех ответах
- * (события, периоды архива и т.д.).
- * Вынесено в отдельный объект, чтобы:
- * - избежать дублирования в разных мапперах;
- * - переиспользовать скомпилированный [java.time.format.DateTimeFormatter] (его создание дорогое);
- * - менять формат в одном месте при изменении контракта с сервером.
+ * Предварительно созданные форматтеры дат.
+ *
+ * Создание [DateTimeFormatter] — дорогая операция; экземпляры потокобезопасны
+ * и переиспользуются между вызовами. [Locale.ROOT] гарантирует парсинг
+ * ASCII-цифр независимо от локали устройства.
  */
-object DateFormatters {
-    /** Формат даты, возвращаемый сервером (например: "05.10.2026 14:30:00"). */
-    val SERVER_DATE_TIME: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
+private object DateFormatters {
+    /** ISO-8601 с миллисекундами: 2026-11-19T12:00:00.000 */
+    val ISO_WITH_MILLIS: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ROOT)
 
-    /** Формат даты для отображения в UI (дд.мм.гггг чч:мм:сс). */
+    /** ISO-8601 без миллисекунд: 2026-11-19T12:00:00 */
+    val ISO_WITHOUT_MILLIS: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT)
+
+    /** Дата и время для отображения: 19.11.2026 12:00 */
     val DISPLAY_DATE_TIME: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
+        DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.ROOT)
 }
 
 /**
- * Безопасно парсит строку даты в [LocalDateTime].
- * Пытается распарсить строку сначала в ISO-формате, затем в формате сервера.
+ * Парсит строку даты в [LocalDateTime].
  *
- * @param dateString Строка с датой для парсинга.
- * @return Распарсенная дата или null, если строка пуста, равна null или не соответствует
- *         ожидаемым форматам.
+ * Пробует форматы в порядке убывания точности: с миллисекундами,
+ * без миллисекунд. При неудаче возвращает null без логирования ошибки
+ * (ошибки парсинга ожидаемы для старых записей и не являются
+ * исключительной ситуацией).
+ *
+ * @param dateStr Строковое представление даты.
+ * @return Распарсенная дата или null, если строка не соответствует
+ *         ни одному поддерживаемому формату.
  */
-fun parseDate(dateString: String?): LocalDateTime? {
-    if (dateString.isNullOrBlank()) {
-        return null
-    }
-
+fun parseDate(dateStr: String?): LocalDateTime? {
+    if (dateStr.isNullOrBlank()) return null
     return try {
-        val isoFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
-        LocalDateTime.parse(dateString, isoFormatter)
-    } catch (e: DateTimeParseException) {
+        LocalDateTime.parse(dateStr, DateFormatters.ISO_WITH_MILLIS)
+    } catch (_: DateTimeParseException) {
         try {
-            LocalDateTime.parse(dateString, DateFormatters.SERVER_DATE_TIME)
-        } catch (e2: DateTimeParseException) {
-            Timber.e(e2, "Ошибка парсинга даты: '$dateString'")
+            LocalDateTime.parse(dateStr, DateFormatters.ISO_WITHOUT_MILLIS)
+        } catch (_: DateTimeParseException) {
             null
         }
     }

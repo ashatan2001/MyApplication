@@ -46,10 +46,8 @@ class CrashReportingTree : Timber.Tree() {
      * @param t Связанное исключение (может быть null).
      */
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-        if (priority == Log.VERBOSE || priority == Log.DEBUG || priority == Log.INFO) return
-
         Firebase.crashlytics.log(message)
-        if (t != null) {
+        if (priority >= Log.WARN && t != null) {
             Firebase.crashlytics.recordException(t)
         }
     }
