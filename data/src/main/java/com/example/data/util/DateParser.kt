@@ -24,7 +24,7 @@ private object DateFormatters {
 
     /** Дата и время для отображения: 19.11.2026 12:00 */
     val DISPLAY_DATE_TIME: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.ROOT)
+        DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss", Locale.ROOT)
 }
 
 /**
@@ -47,7 +47,11 @@ fun parseDate(dateStr: String?): LocalDateTime? {
         try {
             LocalDateTime.parse(dateStr, DateFormatters.ISO_WITHOUT_MILLIS)
         } catch (_: DateTimeParseException) {
-            null
+            try {
+                LocalDateTime.parse(dateStr, DateFormatters.DISPLAY_DATE_TIME)
+            } catch (_: DateTimeParseException) {
+                null
+            }
         }
     }
 }
