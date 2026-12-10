@@ -1,6 +1,49 @@
 package com.example.myapplication.presentation.icon
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.myapplication.presentation.icon.material.add
+import com.example.myapplication.presentation.icon.material.archive
+import com.example.myapplication.presentation.icon.material.arrow_back
+import com.example.myapplication.presentation.icon.material.back_hand
+import com.example.myapplication.presentation.icon.material.calendar_today
+import com.example.myapplication.presentation.icon.material.cancel
+import com.example.myapplication.presentation.icon.material.check_circle
+import com.example.myapplication.presentation.icon.material.chevron_left
+import com.example.myapplication.presentation.icon.material.chevron_right
+import com.example.myapplication.presentation.icon.material.close
+import com.example.myapplication.presentation.icon.material.construction
+import com.example.myapplication.presentation.icon.material.delete
+import com.example.myapplication.presentation.icon.material.edit
+import com.example.myapplication.presentation.icon.material.error
+import com.example.myapplication.presentation.icon.material.fast_forward
+import com.example.myapplication.presentation.icon.material.filter_alt
+import com.example.myapplication.presentation.icon.material.help
+import com.example.myapplication.presentation.icon.material.info
+import com.example.myapplication.presentation.icon.material.keyboard_arrow_down
+import com.example.myapplication.presentation.icon.material.keyboard_arrow_left
+import com.example.myapplication.presentation.icon.material.local_shipping
+import com.example.myapplication.presentation.icon.material.location_on
+import com.example.myapplication.presentation.icon.material.lock
+import com.example.myapplication.presentation.icon.material.lock_open_right
+import com.example.myapplication.presentation.icon.material.login
+import com.example.myapplication.presentation.icon.material.logout
+import com.example.myapplication.presentation.icon.material.more_vert
+import com.example.myapplication.presentation.icon.material.pause
+import com.example.myapplication.presentation.icon.material.pending_actions
+import com.example.myapplication.presentation.icon.material.person
+import com.example.myapplication.presentation.icon.material.refresh
+import com.example.myapplication.presentation.icon.material.save
+import com.example.myapplication.presentation.icon.material.scale
+import com.example.myapplication.presentation.icon.material.schedule
+import com.example.myapplication.presentation.icon.material.search
+import com.example.myapplication.presentation.icon.material.settings
+import com.example.myapplication.presentation.icon.material.signal_disconnected
+import com.example.myapplication.presentation.icon.material.swap_vert
+import com.example.myapplication.presentation.icon.material.visibility
+import com.example.myapplication.presentation.icon.material.visibility_off
+import com.example.myapplication.presentation.icon.material.warning
+import com.example.myapplication.presentation.icon.material.wifi
+import com.example.myapplication.presentation.icon.material.wifi_off
 
 
 /**
@@ -26,7 +69,7 @@ object AppIcons {
         /** Редактировать (очередь). */ val Edit: ImageVector get() = edit
         /** Ошибка (диалоги, статус сервера). */ val Error: ImageVector get() = error
         /** Перемотка (легенда телег). */ val FastForward: ImageVector get() = fast_forward
-        /** Фильтр-альтернатива (диалог фильтра телег). */ val FilterAlt: ImageVector get() =   filter_alt
+        /** Фильтр-альтернатива (диалог фильтра телег). */ val FilterAlt: ImageVector get() = filter_alt
         /** Шеврон раскрытия (списки телег, терминалов). */ val KeyboardArrowDown: ImageVector get() = keyboard_arrow_down
         /** Грузовик (легенда загрузок). */ val LocalShipping: ImageVector get() = local_shipping
         /** Точка на карте (раздел «Зоны»). */ val LocationOn: ImageVector get() = location_on
