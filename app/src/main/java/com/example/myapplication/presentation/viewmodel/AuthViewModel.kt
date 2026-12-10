@@ -7,6 +7,7 @@ import com.example.domain.usecase.LoginUseCase
 import com.example.domain.usecase.LogoutUseCase
 import com.example.domain.util.CustomResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,12 +18,19 @@ import timber.log.Timber
 import javax.inject.Inject
 
 /**
- * Представляет состояние экрана авторизации.
+ * Состояние экрана авторизации.
  */
 sealed class AuthUiState {
+    /** Форма не отправлялась. */
     data object Idle : AuthUiState()
+
+    /** Выполняется запрос авторизации. */
     data object Loading : AuthUiState()
+
+    /** Авторизация успешна. */
     data class Success(val fullName: String) : AuthUiState()
+
+    /** Авторизация завершилась ошибкой. */
     data class Error(val message: String) : AuthUiState()
 }
 
@@ -30,7 +38,10 @@ sealed class AuthUiState {
  * Одноразовые события экрана авторизации для навигации или показа Snackbar.
  */
 sealed class AuthEvent {
+    /** Вход выполнен — можно переходить в рабочую зону. */
     data object LoginSuccess : AuthEvent()
+
+    /** Выход выполнен. */
     data object LogoutSuccess : AuthEvent()
 }
 
@@ -55,9 +66,11 @@ class AuthViewModel @Inject constructor(
     /**
      * Инициирует процесс авторизации пользователя.
      *
-     * Логин нормализуется: удаляются ведущие и хвостовые пробелы —
-     * частый артефакт автозаполнения и вставки из буфера обмена.
-     * Пароль передаётся в исходном виде: пробелы могут быть частью пароля.
+     * Логин нормализуется: удаляются пробелы по краям — частый артефакт
+     * автозаполнения. Пароль передаётся без изменений: пробелы могут быть его частью.
+     *
+     * [CancellationException] пробрасывается: отмена viewModelScope — штатное
+     * завершение корутины, а не ошибка, и не должна превращаться в состояние Error.
      *
      * @param username Имя пользователя; пробелы по краям будут удалены.
      * @param password Пароль пользователя без изменений.
@@ -68,9 +81,7 @@ class AuthViewModel @Inject constructor(
             Timber.d("Начало процесса авторизации для пользователя: $normalizedUsername")
             _uiState.value = AuthUiState.Loading
             try {
-                val result = loginUseCase(normalizedUsername, password)
-                Timber.d("UseCase вернул результат: ${result::class.simpleName}")
-                when (result) {
+                when (val result = loginUseCase(normalizedUsername, password)) {
                     is CustomResult.Success -> {
                         Timber.d("Авторизация успешна: ${result.data.fullName}")
                         _uiState.value = AuthUiState.Success(result.data.fullName)
@@ -80,22 +91,30 @@ class AuthViewModel @Inject constructor(
                     is CustomResult.Error -> {
                         val e = result.exception
                         Timber.e(e, "Ошибка авторизации. Тип: ${e.javaClass.simpleName}")
-                        val message: String = when (e) {
-                            is ValidationException -> e.message ?: "Ошибка валидации данных"
-                            is AuthenticationFailedException -> e.message ?: "Неверный логин или пароль"
-                            is ServerApiException -> e.message ?: "Ошибка на стороне сервера"
-                            is NetworkConnectionException -> "Нет подключения к интернету"
-                            is ServerUnavailableException -> "Сервер недоступен, попробуйте позже"
-                            is SessionExpiredDomainException -> e.message ?: "Сессия истекла"
-                            else -> e.message ?: "Неизвестная ошибка"
-                        }
-                        _uiState.value = AuthUiState.Error(message)
+                        _uiState.value = AuthUiState.Error(e.toUserMessage())
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 Timber.e(t, "Необработанный сбой в AuthViewModel")
                 _uiState.value = AuthUiState.Error(t.message ?: "Критическая ошибка")
             }
         }
+    }
+
+    /**
+     * Преобразует доменное исключение в сообщение для пользователя.
+     *
+     * @return Локализованное описание ошибки.
+     */
+    private fun Throwable.toUserMessage(): String = when (this) {
+        is ValidationException -> message ?: "Ошибка валидации данных"
+        is AuthenticationFailedException -> message ?: "Неверный логин или пароль"
+        is ServerApiException -> message ?: "Ошибка на стороне сервера"
+        is NetworkConnectionException -> "Нет подключения к интернету"
+        is ServerUnavailableException -> "Сервер недоступен, попробуйте позже"
+        is SessionExpiredDomainException -> message ?: "Сессия истекла"
+        else -> message ?: "Неизвестная ошибка"
     }
 }

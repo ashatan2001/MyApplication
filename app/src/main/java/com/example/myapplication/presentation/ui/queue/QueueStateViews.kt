@@ -1,6 +1,5 @@
 package com.example.myapplication.presentation.ui.queue
 
-import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
 

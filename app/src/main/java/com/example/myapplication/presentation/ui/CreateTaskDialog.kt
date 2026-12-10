@@ -1,6 +1,5 @@
 package com.example.myapplication.presentation.ui
 
-import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.domain.model.Product
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.ComponentSize
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing

@@ -5,14 +5,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -29,10 +31,8 @@ import com.example.myapplication.presentation.ui.*
 import com.example.myapplication.presentation.ui.archive.ArchiveScreen
 import com.example.myapplication.presentation.ui.bucket.BucketScreen
 import com.example.myapplication.presentation.ui.queue.QueueScreen
-import com.example.myapplication.presentation.util.AppElevation
+import com.example.myapplication.presentation.util.*
 import com.example.myapplication.presentation.util.LayoutSize.NavigationRailWidth
-import com.example.myapplication.presentation.util.WindowSize
-import com.example.myapplication.presentation.util.rememberWindowSize
 import com.example.myapplication.presentation.viewmodel.SessionViewModel
 
 /**
@@ -117,7 +117,7 @@ fun MainShell(
         Row(
             modifier = Modifier
                 .padding(innerPadding)
-                .padding(top = 4.dp)
+                .padding(top = Spacing.Xs)
                 .fillMaxSize()
         ) {
             if (useSideNavigation) {
@@ -237,13 +237,13 @@ private fun MainNavigationRail(
     ) {
         /*NavigationRailItem(
             icon = { Icon(Icons.Default.Home, contentDescription = "Главная") },
-            label = { Text("Главная", fontSize = 12.sp) },
+            label = { Text("Главная", fontSize = AppFontSize.Caption) },
             selected = currentRoute == Routers.Home.route,
             onClick = onHomeClick
         )*/
         NavigationRailItem(
             icon = { Icon(Icons.Default.LocationOn, contentDescription = "Зоны") },
-            label = { Text("Зоны", fontSize = 12.sp) },
+            label = { Text("Зоны", fontSize = AppFontSize.Caption) },
             selected = currentRoute == Routers.DstPointList.route ||
                     currentRoute == Routers.ProductList.route,
             onClick = onDstPointListClick,
@@ -251,21 +251,21 @@ private fun MainNavigationRail(
         )
         NavigationRailItem(
             icon = { Icon(AppIcons.Default.PendingActions, contentDescription = "Очередь") },
-            label = { Text("Очередь", fontSize = 12.sp) },
+            label = { Text("Очередь", fontSize = AppFontSize.Caption) },
             selected = currentRoute == Routers.Queue.route,
             onClick = onQueueClick,
             enabled = isAuthenticated
         )
         NavigationRailItem(
             icon = { Icon(AppIcons.Filled.Bucket, contentDescription = "Телеги") },
-            label = { Text("Телеги", fontSize = 12.sp) },
+            label = { Text("Телеги", fontSize = AppFontSize.Caption) },
             selected = currentRoute == Routers.BucketList.route,
             onClick = onBucketListClick,
             enabled = isAuthenticated
         )
         NavigationRailItem(
             icon = { Icon(AppIcons.Default.Archive, contentDescription = "Архив") },
-            label = { Text("Архив", fontSize = 12.sp) },
+            label = { Text("Архив", fontSize = AppFontSize.Caption) },
             selected = currentRoute == Routers.Archive.route,
             onClick = onArchiveClick,
             enabled = isAuthenticated
@@ -333,7 +333,7 @@ private fun MainTopBar(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
                 }
             } else {
-                Spacer(modifier = Modifier.width(startPadding + 48.dp))
+                Spacer(modifier = Modifier.width(startPadding + ComponentSize.IconButtonTouchTarget))
             }
         },
         actions = {
@@ -409,7 +409,7 @@ private fun MainBottomBar(
     onArchiveClick: () -> Unit
 ) {
     NavigationBar(
-        modifier = Modifier.shadow(elevation = 4.dp, clip = false),
+        modifier = Modifier.shadow(elevation = AppElevation.Bar, clip = false),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         /*NavigationBarItem(

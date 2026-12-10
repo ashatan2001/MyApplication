@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.BuildConfig
+import com.example.data.di.NetworkModule.PLACEHOLDER_BASE_URL
 import com.example.data.network.CustomCookieJar
 import com.example.data.network.DynamicBaseUrlInterceptor
 import com.example.data.network.HeadersInterceptor

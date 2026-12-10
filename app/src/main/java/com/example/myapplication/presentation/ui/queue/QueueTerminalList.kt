@@ -1,6 +1,5 @@
 package com.example.myapplication.presentation.ui.queue
 
-import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.example.domain.model.Load
 import com.example.domain.model.LoadStatus
 import com.example.domain.model.Terminal
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.*
 import kotlinx.coroutines.launch
 

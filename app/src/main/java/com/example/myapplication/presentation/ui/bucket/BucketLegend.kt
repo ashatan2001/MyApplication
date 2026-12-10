@@ -1,8 +1,8 @@
 package com.example.myapplication.presentation.ui.bucket
 
 
-import com.example.myapplication.presentation.icon.AppIcons
 import com.example.domain.model.BucketStatus
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.icon.Bucket
 import com.example.myapplication.presentation.icon.UnloadBucket
 import com.example.myapplication.presentation.ui.StatusLegendItem

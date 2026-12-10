@@ -1,6 +1,5 @@
 package com.example.myapplication.presentation.ui.queue
 
-import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.domain.model.Load
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.AppShape
 import com.example.myapplication.presentation.util.Spacing
 

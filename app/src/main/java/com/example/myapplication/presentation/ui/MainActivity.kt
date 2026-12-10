@@ -28,9 +28,13 @@ import dagger.hilt.android.AndroidEntryPoint
  * Точка входа в приложение.
  *
  * Работает в режиме edge-to-edge: системные insets обрабатываются только
- * внутренними оболочками ([MainShell]: TopAppBar, NavigationBar/Rail),
- * поэтому внешний [Scaffold] имеет нулевые [Scaffold.contentWindowInsets],
- * чтобы не добавлять отступы статус-бара и навигации повторно.
+ * внутренними оболочками (MainShell: TopAppBar, NavigationBar/Rail),
+ * поэтому внешний [Scaffold] имеет нулевые [Scaffold.contentWindowInsets].
+ *
+ * ## Обработка событий сессии
+ * События приходят из SharedFlow с `replay = 1` и подтверждаются сразу при
+ * получении — иначе после поворота экрана новая подписка получила бы старое
+ * событие и Snackbar «Сессия истекла» показывался бы повторно.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -43,12 +47,12 @@ class MainActivity : ComponentActivity() {
                 val snackbarHostState = remember { SnackbarHostState() }
 
                 /*
-                 * Слушает события принудительного завершения сессии
-                 * (истечение токена, 401/419 после неудачного refresh)
-                 * и информирует пользователя сообщением Snackbar.
+                 * Принудительное завершение сессии (истечение токена, 401/419
+                 * после неудачного refresh) — информируем пользователя.
                  */
                 LaunchedEffect(Unit) {
                     viewModel.logoutEvents.collect {
+                        viewModel.acknowledgeSessionExpired()
                         snackbarHostState.showSnackbar(
                             message = "Сессия истекла. Пожалуйста, войдите снова",
                             duration = SnackbarDuration.Short
@@ -56,21 +60,34 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                /*
+                 * Ручной выход: сообщение не нужно, навигацию выполняет редирект
+                 * NavGraph по authState. Гасим возможное устаревшее уведомление
+                 * об истечении сессии, чтобы оно не висело над экраном входа.
+                 */
+                LaunchedEffect(Unit) {
+                    viewModel.manualLogoutEvents.collect {
+                        viewModel.acknowledgeManualLogout()
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                    }
+                }
+
                 Scaffold(
-                    snackbarHost = { SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier.navigationBarsPadding()
-                    ) },
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.navigationBarsPadding()
+                        )
+                    },
                     contentWindowInsets = WindowInsets(0, 0, 0, 0)
                 ) { paddingValues ->
                     Surface(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(paddingValues),
-                        color = MaterialTheme.colorScheme.background,
+                        color = MaterialTheme.colorScheme.background
                     ) {
                         val navController = rememberNavController()
-
                         val backStackEntry by navController.currentBackStackEntryAsState()
                         val currentRoute = backStackEntry?.destination?.route
 
@@ -78,9 +95,7 @@ class MainActivity : ComponentActivity() {
 
                         NavGraph(
                             navController = navController,
-                            onLogout = {
-                                viewModel.logout()
-                            },
+                            onLogout = { viewModel.logout() },
                             onLogin = {
                                 navController.navigate(Routers.UserAuth.route) {
                                     launchSingleTop = true

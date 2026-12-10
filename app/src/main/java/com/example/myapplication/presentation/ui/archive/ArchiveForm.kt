@@ -1,6 +1,5 @@
 package com.example.myapplication.presentation.ui.archive
 
-import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -8,6 +7,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.ui.PickerFieldButton
 import com.example.myapplication.presentation.util.*
 

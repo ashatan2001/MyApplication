@@ -12,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.example.myapplication.presentation.icon.AppIcons
 
 /**
@@ -49,11 +48,11 @@ private fun ConnectionStatusIndicator(status: ServerConnectionStatus) {
         is ServerConnectionStatus.Checking -> {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
             ) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(ComponentSize.ProgressSm),
+                    strokeWidth = ComponentSize.ProgressStrokeThin,
                 )
                 Text(
                     text = "Проверка подключения...",
@@ -66,13 +65,13 @@ private fun ConnectionStatusIndicator(status: ServerConnectionStatus) {
         is ServerConnectionStatus.Connected -> {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
             ) {
                 Icon(
                     Icons.Default.CheckCircle,
                     contentDescription = "Сервер доступен",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(IconSize.Xs),
                 )
                 Text(
                     text = "Сервер доступен",
@@ -85,13 +84,13 @@ private fun ConnectionStatusIndicator(status: ServerConnectionStatus) {
         is ServerConnectionStatus.Disconnected -> {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
             ) {
                 Icon(
                     AppIcons.Default.Error,
                     contentDescription = "Сервер недоступен",
                     tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(IconSize.Xs),
                 )
                 Text(
                     text = "Сервер недоступен: ${status.error}",

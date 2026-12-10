@@ -1,6 +1,5 @@
 package com.example.myapplication.presentation.ui.bucket
 
-import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import com.example.domain.model.Bucket
 import com.example.domain.model.BucketStatus
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
 

@@ -1,6 +1,5 @@
 package com.example.myapplication.presentation.ui.bucket
 
-import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.domain.model.Bucket
 import com.example.domain.model.BucketStatus
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.*
 import kotlinx.coroutines.launch
 

@@ -10,11 +10,11 @@ import androidx.compose.ui.unit.sp
  */
 object AppFontSize {
     /** Подписи: ячейки таблицы, лейблы NavigationRail, метки полей. */
-    val Caption = 12.sp
+    val Caption = 12.sp.scaled()
 
     /** Основной компактный текст: кнопки пагинации, сообщения, значение пикера. */
-    val Body = 13.sp
+    val Body = 13.sp.scaled()
 
     /** Текст полей ввода и пунктов выпадающих списков (ArchiveScreen). */
-    val Field = 14.sp
+    val Field = 14.sp.scaled()
 }

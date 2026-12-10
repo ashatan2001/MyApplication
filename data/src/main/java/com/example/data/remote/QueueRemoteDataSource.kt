@@ -1,8 +1,8 @@
 package com.example.data.remote
 
 import LoadUpdateRequestDto
-import com.example.data.dto.LoadDto
 import com.example.data.dto.DocIdResponseDto
+import com.example.data.dto.LoadDto
 import com.example.data.util.safeApiCall
 import javax.inject.Inject
 

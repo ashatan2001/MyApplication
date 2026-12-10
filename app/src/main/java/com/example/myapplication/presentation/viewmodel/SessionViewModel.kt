@@ -7,6 +7,7 @@ import com.example.domain.model.AuthState
 import com.example.domain.usecase.LogoutUseCase
 import com.example.domain.usecase.ObserveAuthStateUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,12 +19,13 @@ import javax.inject.Inject
 /**
  * ViewModel для управления глобальным состоянием сессии пользователя.
  *
- * Предоставляет реактивный поток состояния авторизации и событий выхода.
- * Используется в [MainActivity] для навигации и показа Snackbar.
+ * Предоставляет реактивный поток состояния авторизации и события выхода.
+ * Используется в [com.example.myapplication.presentation.ui.MainActivity]
+ * для навигации и показа Snackbar.
  *
  * @param observeAuthStateUseCase UseCase для наблюдения за изменениями состояния авторизации.
  * @param authEventBus Шина событий для получения уведомлений о выходе из системы.
- * @param logoutUseCase UseCase для выполнения выхода (очистка локальных данных и запрос к серверу).
+ * @param logoutUseCase UseCase для выполнения выхода.
  */
 @HiltViewModel
 class SessionViewModel @Inject constructor(
@@ -39,8 +41,8 @@ class SessionViewModel @Inject constructor(
     /**
      * Состояние авторизации пользователя.
      *
-     * Использует [SharingStarted.Lazily] для оптимизации ресурсов:
-     * подписка на источник создаётся только при появлении первого коллектора.
+     * [SharingStarted.Lazily]: подписка на источник создаётся при появлении
+     * первого коллектора и больше не останавливается.
      */
     val authState: StateFlow<AuthState> = observeAuthStateUseCase()
         .stateIn(
@@ -49,32 +51,40 @@ class SessionViewModel @Inject constructor(
             initialValue = AuthState.Loading
         )
 
-    /**
-     * Поток событий выхода из системы.
-     *
-     * Используется для навигации на экран авторизации при завершении сессии
-     * и показа информационного сообщения (Snackbar) в [MainActivity].
-     */
+    /** События принудительного завершения сессии — требуют Snackbar. */
     val logoutEvents: SharedFlow<Unit> = authEventBus.logoutEvents
 
+    /** События ручного выхода — Snackbar не требуется. */
+    val manualLogoutEvents: SharedFlow<Unit> = authEventBus.manualLogoutEvents
+
     /**
-     * Инициирует процесс выхода из системы.
+     * Подтверждает обработку события истечения сессии.
      *
-     * Выполняет UseCase, который должен:
-     * 1. Отправить запрос на отзыв токена на сервер (если есть сеть).
-     * 2. Очистить локальное хранилище (токены, данные пользователя).
-     * 3. Отправить событие в [AuthEventBus] или обновить состояние через [ObserveAuthStateUseCase].
+     * Вызывается сразу при получении события, до показа Snackbar: если вызывающая
+     * корутина будет отменена (поворот экрана), событие всё равно считается
+     * обработанным и не покажется повторно.
+     */
+    fun acknowledgeSessionExpired() = authEventBus.acknowledgeSessionExpired()
+
+    /** Подтверждает обработку события ручного выхода. */
+    fun acknowledgeManualLogout() = authEventBus.acknowledgeManualLogout()
+
+    /**
+     * Инициирует выход из системы по инициативе пользователя.
      *
-     * В случае сетевой ошибки локальная очистка всё равно должна произойти,
-     * чтобы пользователь не оказался в заблокированном состоянии.
+     * UseCase отправляет запрос на отзыв токена, безусловно очищает локальные
+     * данные и публикует событие ручного выхода. Сетевая ошибка не мешает
+     * локальной очистке.
      */
     fun logout() {
         viewModelScope.launch {
             try {
                 logoutUseCase()
                 Timber.d("Выход из системы выполнен успешно")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Timber.w(e, "Сетевой запрос на logout не удался, но локальный выход должен быть выполнен")
+                Timber.w(e, "Выход завершился с ошибкой, локальная очистка выполнена репозиторием")
             }
         }
     }

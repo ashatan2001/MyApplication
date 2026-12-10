@@ -1,6 +1,5 @@
 package com.example.myapplication.presentation.ui
 
-import com.example.myapplication.presentation.icon.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +12,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.ComponentSize
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.LayoutSize

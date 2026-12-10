@@ -1,7 +1,7 @@
 package com.example.myapplication.presentation.ui.load
 
-import com.example.myapplication.presentation.icon.AppIcons
 import com.example.domain.model.LoadStatus
+import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.ui.StatusLegendItem
 import com.example.myapplication.presentation.ui.StatusLegendSection
 import com.example.myapplication.presentation.util.StatusColors
