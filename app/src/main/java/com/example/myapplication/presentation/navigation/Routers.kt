@@ -25,9 +25,6 @@ sealed class Routers(val route: String) {
     /** Экран настроек. */
     data object Settings : Routers("settings")
 
-    /** Главный экран с приветствием и боковым меню. */
-    data object Home : Routers("home")
-
     /** Экран профиля пользователя. */
     data object PersonInfo : Routers("person_info")
 

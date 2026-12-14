@@ -67,7 +67,6 @@ fun MainShell(
 
     // Определяем, является ли текущий экран корневым (для скрытия кнопки "Назад" в TopBar)
     val isRootScreen = currentRoute in listOf(
-        //Routers.Home.route,
         Routers.DstPointList.route,
         Routers.BucketList.route,
         Routers.Queue.route,
@@ -105,7 +104,6 @@ fun MainShell(
                 MainBottomBar(
                     currentRoute = currentRoute,
                     isAuthenticated = isAuthenticated,
-                    //onHomeClick = { navigateToTopLevel(Routers.Home.route) },
                     onDstPointListClick = { navigateToTopLevel(Routers.DstPointList.route) },
                     onBucketListClick = { navigateToTopLevel(Routers.BucketList.route) },
                     onQueueClick = { navigateToTopLevel(Routers.Queue.route) },
@@ -124,7 +122,6 @@ fun MainShell(
                 MainNavigationRail(
                     currentRoute = currentRoute,
                     isAuthenticated = isAuthenticated,
-                    //onHomeClick = { navigateToTopLevel(Routers.Home.route) },
                     onDstPointListClick = { navigateToTopLevel(Routers.DstPointList.route) },
                     onBucketListClick = { navigateToTopLevel(Routers.BucketList.route) },
                     onQueueClick = { navigateToTopLevel(Routers.Queue.route) },
@@ -134,11 +131,9 @@ fun MainShell(
 
             NavHost(
                 navController = innerNavController,
-                //startDestination = Routers.Home.route,
                 startDestination = Routers.DstPointList.route,
                 modifier = Modifier.weight(1f).fillMaxSize()
             ) {
-                //composable(Routers.Home.route) { HomeScreen() }
 
                 composable(Routers.DstPointList.route) {
                     DstPointListScreen(
@@ -215,7 +210,6 @@ fun MainShell(
  * @param currentRoute Текущий активный маршрут.
  * @param isAuthenticated Признак авторизации. Если false, недоступные разделы
  *                        отображаются светло-серыми и игнорируют клики.
- * @param onHomeClick Колбэк перехода на главную.
  * @param onDstPointListClick Колбэк перехода к списку точек выгрузки.
  * @param onBucketListClick Колбэк перехода к мониторингу состояния бетоновозных телег.
  * @param onQueueClick Колбэк перехода к очереди заявок.
@@ -225,7 +219,6 @@ fun MainShell(
 private fun MainNavigationRail(
     currentRoute: String?,
     isAuthenticated: Boolean,
-    //onHomeClick: () -> Unit,
     onDstPointListClick: () -> Unit,
     onBucketListClick: () -> Unit,
     onQueueClick: () -> Unit,
@@ -235,12 +228,6 @@ private fun MainNavigationRail(
         modifier = Modifier.width(NavigationRailWidth),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        /*NavigationRailItem(
-            icon = { Icon(Icons.Default.Home, contentDescription = "Главная") },
-            label = { Text("Главная", fontSize = AppFontSize.Caption) },
-            selected = currentRoute == Routers.Home.route,
-            onClick = onHomeClick
-        )*/
         NavigationRailItem(
             icon = { Icon(Icons.Default.LocationOn, contentDescription = "Зоны") },
             label = { Text("Зоны", fontSize = AppFontSize.Caption) },
@@ -392,7 +379,6 @@ private fun MainTopBar(
  * @param currentRoute Текущий активный маршрут.
  * @param isAuthenticated Признак авторизации. Если false, недоступные разделы
  *                        отображаются светло-серыми и игнорируют клики.
- * @param onHomeClick Колбэк перехода на главную.
  * @param onDstPointListClick Колбэк перехода к списку точек выгрузки.
  * @param onQueueClick Колбэк перехода к очереди заявок.
  * @param onBucketListClick Колбэк перехода к мониторингу состояния бетоновозных телег.
@@ -402,7 +388,6 @@ private fun MainTopBar(
 private fun MainBottomBar(
     currentRoute: String?,
     isAuthenticated: Boolean,
-    //onHomeClick: () -> Unit,
     onDstPointListClick: () -> Unit,
     onQueueClick: () -> Unit,
     onBucketListClick: () -> Unit,
@@ -412,12 +397,6 @@ private fun MainBottomBar(
         modifier = Modifier.shadow(elevation = AppElevation.Bar, clip = false),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        /*NavigationBarItem(
-            icon = { Icon(Icons.Default.Home, contentDescription = "Главная") },
-            label = { Text("Главная") },
-            selected = currentRoute == Routers.Home.route,
-            onClick = onBucketListClick
-        )*/
         NavigationBarItem(
             icon = { Icon(Icons.Default.LocationOn, contentDescription = "Зоны") },
             label = { Text("Зоны") },
@@ -460,7 +439,6 @@ private fun MainBottomBar(
 private fun getScreenTitle(route: String?): String {
     val isCompact = rememberWindowSize() == WindowSize.COMPACT
     return when (route) {
-        Routers.Home.route -> "Главная"
         Routers.DstPointList.route -> if (isCompact) "Зоны выгрузки" else "Зоны выгрузки бетона"
         Routers.ProductList.route -> if (isCompact) "Продукты" else "Продукты для отгрузки"
         Routers.Queue.route -> if (isCompact) "Очередь" else "Очередь заявок на отгрузку"

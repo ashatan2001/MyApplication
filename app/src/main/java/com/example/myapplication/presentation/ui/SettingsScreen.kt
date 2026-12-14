@@ -286,7 +286,7 @@ fun SettingsScreen(
             }
         ) { innerPadding -> content(innerPadding) }
     } else {
-        // Встроенный режим: верхняя панель уже предоставлена MainShell
+        // Верхняя панель уже предоставлена MainShell
         content(PaddingValues(0.dp))
     }
 }
