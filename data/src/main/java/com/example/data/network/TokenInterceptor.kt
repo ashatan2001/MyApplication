@@ -88,58 +88,60 @@ class TokenInterceptor @Inject constructor(
             .build()
     }
 
-    /**
-     * Executes the request and refreshes the token on 401/419.
+     /**
+     * Перехватчик HTTP-запросов для автоматического обновления токена аутентификации.
      *
-     * @param chain Цепочка перехватчиков OkHttp.
-     * @return Ответ сервера: исходный, повторный после refresh или ошибка без изменений.
+     * При сетевой ошибке refresh возвращает исходный ответ 401/419 **через IOException**,
+     * а не через обычный `Response`. Это позволяет `SafeApiCall` корректно мапить
+     * такую ситуацию в [NetworkException] без преждевременного выхода из сессии.
      */
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-
-        // Токен, с которым запрос уходит на сервер — база для double-check.
         val tokenBeforeRequest = cookieJar.getAccessToken()
         var response = chain.proceed(request)
 
         if (response.code !in UNAUTHORIZED_CODES) return response
 
-        Timber.w("Перехвачен код ${response.code} для ${request.url.encodedPath}")
-
-        // Ответ самого эндпоинта refresh отдаём наверх без побочных эффектов:
-        // повторный запрос без кук заведомо провалится.
-        if (isRefreshRequest(request)) {
-            Timber.w("Refresh-эндпоинт вернул ${response.code}, обновление не выполняется")
-            return response
-        }
-
-        // 401 от формы входа — неверные учётные данные, а не истёкшая сессия.
-        if (isSignInRequest(request)) {
-            Timber.d("401 от ${SIGN_IN_PATH}: refresh не требуется")
+        if (isRefreshRequest(request) || isSignInRequest(request)) {
             return response
         }
 
         synchronized(lock) {
             val currentToken = cookieJar.getAccessToken()
             if (currentToken != null && currentToken != tokenBeforeRequest) {
-                Timber.d("Токен уже обновлён другим потоком — только повтор запроса")
                 response.close()
                 return chain.proceed(request)
             }
 
-            when (refreshToken(request)) {
+            // Возвращаем результат refresh как Triple
+            // true — обновлён; false — сервер отказал; null — сетевая ошибка.
+            when (val refreshResult = refreshToken(request)) {
                 true -> {
                     response.close()
                     response = chain.proceed(request)
                     if (response.code in UNAUTHORIZED_CODES) {
-                        Timber.e("Повторный запрос снова вернул ${response.code}, сессия завершается")
                         cookieJar.clearAndNotifySessionExpired()
                     }
                 }
 
-                false -> cookieJar.clearAndNotifySessionExpired()
+                false -> {
+                    // Сервер отказал — реальное истечение сессии
+                    response.close()
+                    cookieJar.clearAndNotifySessionExpired()
+                    // Пробрасываем исходный ответ, safeApiCall мапит 401 в UnauthorizedException
+                    response = chain.proceed(request)
+                }
 
-                // Сеть недоступна: сессию сохраняем, вызывающий код получит исходный 401/419.
-                null -> Timber.w("Refresh не выполнен из-за сетевой ошибки, сессия сохранена")
+                // Сеть недоступна — бросаем IOException,
+                // чтобы safeApiCall мапит это в NetworkException, а не в UnauthorizedException.
+                // Это сохраняет сессию и не приводит к logout при оффлайне.
+                null -> {
+                    response.close()
+                    throw IOException(
+                        "Не удалось обновить токен: сеть недоступна. " +
+                                "Исходный код ответа: ${response.code}"
+                    )
+                }
             }
         }
 

@@ -36,7 +36,7 @@ class DstPointRepositoryImpl @Inject constructor(
     override suspend fun getDstPointList(): List<DstPoint> {
         val dto = safeRepositoryCall(
             contextMessage = "Ошибка при получении списка точек выгрузки бетона",
-            onAuthError = { sessionCleaner.clear() }
+            onAuthError = { sessionCleaner.clear() },
         ) {
             remoteDataSource.getDstPointList()
         }

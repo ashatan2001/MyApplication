@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Состояние UI для главного экрана.
@@ -87,6 +88,8 @@ class HomeViewModel @Inject constructor(
             _uiState.value = HomeUiState.Loading
             try {
                 logoutUseCase()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Сетевая ошибка не блокирует выход — очистка всё равно выполняется
                 Timber.w(e, "Ошибка логаута, выполняем локальный выход")

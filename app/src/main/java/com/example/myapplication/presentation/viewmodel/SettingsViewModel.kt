@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * ViewModel для управления состоянием экрана настроек сервера.
@@ -81,11 +82,16 @@ class SettingsViewModel @Inject constructor(
             try {
                 saveServerUrlUseCase(url)
                 _events.send(SettingsEvent.NavigateToAuth)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Ошибка сохранения URL")
                 _operationState.value = OperationState.Error(e.message ?: "Ошибка сохранения")
             } finally {
-                _operationState.value = OperationState.Idle
+                if (_operationState.value is OperationState.Saving ||
+                    _operationState.value is OperationState.Testing) {
+                    _operationState.value = OperationState.Idle
+                }
             }
         }
     }
@@ -101,11 +107,16 @@ class SettingsViewModel @Inject constructor(
             _operationState.value = OperationState.Saving
             try {
                 resetServerUrlUseCase()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "Ошибка сброса URL")
                 _operationState.value = OperationState.Error(e.message ?: "Ошибка сброса")
             } finally {
-                _operationState.value = OperationState.Idle
+                if (_operationState.value is OperationState.Saving ||
+                    _operationState.value is OperationState.Testing) {
+                    _operationState.value = OperationState.Idle
+                }
             }
         }
     }

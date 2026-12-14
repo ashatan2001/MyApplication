@@ -19,6 +19,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.myapplication.presentation.navigation.NavGraph
 import com.example.myapplication.presentation.navigation.Routers
 import com.example.myapplication.presentation.navigation.lightStatusBarRoutes
+import com.example.myapplication.presentation.navigation.navigateClearingBackStack
 import com.example.myapplication.presentation.util.StatusBarIconAppearance
 import com.example.myapplication.presentation.viewmodel.SessionViewModel
 import com.example.myapplication.ui.theme.MyApplicationTheme
@@ -97,9 +98,7 @@ class MainActivity : ComponentActivity() {
                             navController = navController,
                             onLogout = { viewModel.logout() },
                             onLogin = {
-                                navController.navigate(Routers.UserAuth.route) {
-                                    launchSingleTop = true
-                                }
+                                navController.navigateClearingBackStack(Routers.UserAuth.route)
                             }
                         )
                     }

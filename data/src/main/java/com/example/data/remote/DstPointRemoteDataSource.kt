@@ -27,5 +27,5 @@ class DstPointRemoteDataSource @Inject constructor(
      *
      * @return [List<DstPointDto>] при успехе.
      */
-    suspend fun getDstPointList(): List<DstPointDto> = safeApiCall { api.getDstPointList() }
+    suspend fun getDstPointList(): List<DstPointDto> = safeApiCall(emptyValue = emptyList()) { api.getDstPointList() }
 }

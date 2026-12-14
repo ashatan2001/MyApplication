@@ -19,7 +19,7 @@ class BucketRemoteDataSource @Inject constructor(
      *
      * @return [List<BucketDto>] при успехе.
      */
-    suspend fun getBucketList(): List<BucketDto> = safeApiCall { api.getBuckets() }
+    suspend fun getBucketList(): List<BucketDto> = safeApiCall(emptyValue = emptyList()) { api.getBuckets() }
 
     /**
      * Отправляет команду начала разгрузки бетоновозной телеги.

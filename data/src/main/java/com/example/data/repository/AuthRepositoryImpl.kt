@@ -42,19 +42,24 @@ class AuthRepositoryImpl @Inject constructor(
     private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
 
     init {
-        // Читаем флаг из DataStore, а не куки: CustomCookieJar загружает их
-        // асинхронно, и getAccessToken() на старте вернул бы null даже
-        // при валидной сохранённой сессии.
         scope.launch {
-            localDataSource.getAuthState().collect { isActive ->
-                if (isActive) sessionCleaner.markActive()
-                _authState.value = if (isActive) {
-                    AuthState.Authenticated
-                } else {
-                    AuthState.Unauthenticated
+            try {
+                localDataSource.getAuthState().collect { isActive ->
+                    if (isActive) sessionCleaner.markActive()
+                    _authState.value = if (isActive) {
+                        AuthState.Authenticated
+                    } else {
+                        AuthState.Unauthenticated
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Не удалось прочитать состояние сессии из DataStore")
+                _authState.value = AuthState.Error("Ошибка чтения сессии: ${e.message}")
             }
         }
+
         // Реагируем на очистку из любого репозитория.
         scope.launch {
             sessionCleaner.isSessionActive.collect { isActive ->

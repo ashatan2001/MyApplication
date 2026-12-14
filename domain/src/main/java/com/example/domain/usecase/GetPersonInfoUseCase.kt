@@ -5,6 +5,7 @@ import com.example.domain.model.Person
 import com.example.domain.repository.PersonRepository
 import com.example.domain.util.CustomResult
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Use-case для получения полной информации о текущем авторизованном пользователе.
@@ -19,10 +20,10 @@ class GetPersonInfoUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(): CustomResult<Person> {
         return try {
-            val user = repository.getPersonInfo()
-            CustomResult.Success(user)
-        } catch (e: AppException) {
-            CustomResult.Error(e)
+            val person = repository.getPersonInfo()
+            CustomResult.Success(person)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             CustomResult.Error(AppException(
                 message = "Ошибка при получении текущего авторизированного пользователя",

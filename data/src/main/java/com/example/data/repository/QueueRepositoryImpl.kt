@@ -6,6 +6,7 @@ import com.example.data.mapper.toDto
 import com.example.data.remote.QueueRemoteDataSource
 import com.example.data.util.SessionCleaner
 import com.example.data.util.safeRepositoryCall
+import com.example.domain.exception.LoadNotFoundException
 import com.example.domain.model.Load
 import com.example.domain.model.LoadUpdateRequest
 import com.example.domain.repository.QueueRepository
@@ -21,7 +22,7 @@ class QueueRepositoryImpl @Inject constructor(
     override suspend fun getLoads(): List<Load> {
         val dto = safeRepositoryCall(
             contextMessage = "Ошибка при получении списка заявок отгрузки",
-            onAuthError = { sessionCleaner.clear() }
+            onAuthError = { sessionCleaner.clear() },
         ) {
             remoteDataSource.getLoads()
         }

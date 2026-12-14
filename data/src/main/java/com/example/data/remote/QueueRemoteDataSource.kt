@@ -21,7 +21,7 @@ class QueueRemoteDataSource @Inject constructor(
      *
      * @return [List<LoadDto>] при успехе.
      */
-    suspend fun getLoads(): List<LoadDto> = safeApiCall {
+    suspend fun getLoads(): List<LoadDto> = safeApiCall(emptyValue = emptyList()) {
         api.getLoads() }
 
     /**
@@ -30,7 +30,7 @@ class QueueRemoteDataSource @Inject constructor(
      * @param terminalId Код отгрузочного терминала.
      * @return [List<LoadDto>] при успехе.
      */
-    suspend fun getLoadsByTerminalId(terminalId: String): List<LoadDto> = safeApiCall {
+    suspend fun getLoadsByTerminalId(terminalId: String): List<LoadDto> = safeApiCall(emptyValue = emptyList()) {
         api.getLoadsByTerminalId(terminalId) }
 
     /**
@@ -39,7 +39,7 @@ class QueueRemoteDataSource @Inject constructor(
      * @param terminalNum Номер отгрузочного терминала.
      * @return [List<LoadDto>] при успехе.
      */
-    suspend fun getLoadsByTerminalNum(terminalNum: Int): List<LoadDto> = safeApiCall {
+    suspend fun getLoadsByTerminalNum(terminalNum: Int): List<LoadDto> = safeApiCall(emptyValue = emptyList()) {
         api.getLoadsByTerminalNum(terminalNum) }
 
     /**

@@ -4,6 +4,7 @@ import com.example.domain.exception.AppException
 import com.example.domain.repository.PersonRepository
 import com.example.domain.util.CustomResult
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Use-case для получения имени текущего авторизованного пользователя.
@@ -30,8 +31,8 @@ class GetPersonNameUseCase @Inject constructor(
                     cause = e
                 )
             )
-        } catch (e: AppException) {
-            CustomResult.Error(e)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             CustomResult.Error(
                 AppException(
