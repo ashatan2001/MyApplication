@@ -2,8 +2,10 @@ package com.example.data.repository
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.network.HeadersInterceptor
@@ -13,6 +15,7 @@ import com.example.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -24,9 +27,15 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import javax.inject.Singleton
 
-/** Делегат DataStore для настроек приложения (отдельно от хранилища кук). */
-private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "app_settings")
+/**
+ * DataStore настроек; повреждённый файл пересоздаётся пустыми настройками.
+ */
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "app_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 /**
  * Реализация репозитория настроек на Jetpack DataStore.
@@ -37,6 +46,13 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
  * @param context Контекст приложения для доступа к DataStore.
  * @param headersInterceptor Добавляет заголовок Accept с версией API.
  */
+/**
+ * Реализация репозитория настроек.
+ *
+ * `@Singleton` обязателен: без него Hilt создавал новый экземпляр на каждую
+ * точку инъекции вместе с отдельным `probeClient` и пулом соединений.
+ */
+@Singleton
 class SettingsRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val headersInterceptor: HeadersInterceptor
@@ -76,9 +92,19 @@ class SettingsRepositoryImpl @Inject constructor(
             .build()
     }
 
-    /** Поток с текущим URL сервера (пустая строка, если адрес ещё не задан). */
+    /**
+     * Поток URL сервера, устойчивый к ошибкам ввода-вывода.
+     *
+     * Без `catch` исключение уходило в `stateIn(viewModelScope)` и роняло приложение.
+     */
     override val serverUrl: Flow<String> = context.settingsDataStore.data
-        .map { preferences -> preferences[serverUrlKey].orEmpty() }
+        .catch { e ->
+            if (e is IOException) {
+                Timber.e(e, "Сбой чтения app_settings, считаем адрес не заданным")
+                emit(emptyPreferences())
+            } else throw e
+        }
+        .map { it[serverUrlKey].orEmpty() }
 
     /**
      * Сохраняет новый URL сервера, добавляя завершающий слэш при необходимости.

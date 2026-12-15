@@ -128,8 +128,8 @@ fun NavGraph(
                     currentRoute == Routers.MainShell.route -> {
                 navController.navigateClearingBackStack(Routers.UserAuth.route)
             }
-            // Ошибка → экран ошибки или сброс DataStore
-            authState is AuthState.Error -> {
+            // Ошибка чтения сессии → экран настроек
+            authState is AuthState.Error && currentRoute != Routers.Settings.route -> {
                 navController.navigateClearingBackStack(Routers.Settings.route)
             }
         }

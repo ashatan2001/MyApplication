@@ -1,5 +1,6 @@
 package com.example.data.network
 
+import com.example.data.util.SessionCleaner
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -35,10 +36,16 @@ import javax.inject.Singleton
  * @param cookieJar Хранилище кук аутентификации.
  * @param dynamicBaseUrlInterceptor Интерсептор подмены URL, добавляемый в [refreshClient].
  */
+/**
+ * @param cookieJar Хранилище кук аутентификации.
+ * @param dynamicBaseUrlInterceptor Подмена URL для клиента обновления токена.
+ * @param sessionCleaner Полная очистка сессии при отказе сервера.
+ */
 @Singleton
 class TokenInterceptor @Inject constructor(
     private val cookieJar: CustomCookieJar,
-    private val dynamicBaseUrlInterceptor: DynamicBaseUrlInterceptor
+    private val dynamicBaseUrlInterceptor: DynamicBaseUrlInterceptor,
+    private val sessionCleaner: SessionCleaner
 ) : Interceptor {
 
     private companion object {
@@ -120,21 +127,16 @@ class TokenInterceptor @Inject constructor(
                     response.close()
                     response = chain.proceed(request)
                     if (response.code in UNAUTHORIZED_CODES) {
-                        cookieJar.clearAndNotifySessionExpired()
+                        sessionCleaner.expireAsync()
                     }
                 }
 
                 false -> {
-                    // Сервер отказал — реальное истечение сессии
-                    response.close()
-                    cookieJar.clearAndNotifySessionExpired()
-                    // Пробрасываем исходный ответ, safeApiCall мапит 401 в UnauthorizedException
-                    response = chain.proceed(request)
+                    // Сессия мертва: повтор гарантированно вернёт 401 и лишь тратит запрос.
+                    // Возвращаем исходный ответ как есть (не закрываем) — safeApiCall смапит 401/419.
+                    sessionCleaner.expireAsync()
                 }
 
-                // Сеть недоступна — бросаем IOException,
-                // чтобы safeApiCall мапит это в NetworkException, а не в UnauthorizedException.
-                // Это сохраняет сессию и не приводит к logout при оффлайне.
                 null -> {
                     response.close()
                     throw IOException(

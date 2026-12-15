@@ -2,10 +2,11 @@ package com.example.data.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.BuildConfig
-import com.example.data.di.NetworkModule.PLACEHOLDER_BASE_URL
 import com.example.data.network.CustomCookieJar
 import com.example.data.network.DynamicBaseUrlInterceptor
 import com.example.data.network.HeadersInterceptor
@@ -26,40 +27,50 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
-// region Квалификаторы
+// region Квалификаторы HTTP-стеков
 /**
  * Квалификаторы разделяют два набора HTTP-клиентов:
  * - [BaseOkHttp] / [BaseRetrofit] — для публичных запросов без авторизации.
- * - [AuthOkHttp] / [AuthRetrofit] — для запросов, требующих куки и автообновление токена.
+ * - [AuthOkHttp] / [AuthRetrofit] — для запросов с куками и автообновлением токена.
+ *
+ * Квалификатор [CookieDataStore] объявлен в CoroutinesModule (тот же пакет).
  */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class BaseOkHttp
 
+/** Квалификатор OkHttpClient с аутентификацией. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class AuthOkHttp
 
+/** Квалификатор Retrofit для публичных API. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class BaseRetrofit
 
+/** Квалификатор Retrofit для защищённых API. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class AuthRetrofit
 // endregion
 
-/** Локальное хранилище кук аутентификации через DataStore. */
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "auth_cookies")
+/**
+ * DataStore кук аутентификации (верхнеуровневый делегат — НЕ провайдер).
+ *
+ * Повреждённый файл пересоздаётся пустыми настройками: пользователь увидит
+ * экран входа вместо аварийного завершения приложения.
+ */
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "auth_cookies",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 /**
- * Модуль сетевых зависимостей.
- * Предоставляет два изолированных HTTP-стека:
- * - **Base** — без кук и токен-интерсептора (регистрация, публичные эндпоинты).
- * - **Auth** — с [CustomCookieJar] и [TokenInterceptor] для авторизованных запросов.
+ * Модуль сетевых зависимостей: два изолированных HTTP-стека (Base и Auth).
  *
- * В оба клиента добавлен [DynamicBaseUrlInterceptor] **первым** в цепочке,
- * что позволяет динамически менять адрес сервера без пересоздания клиентов.
+ * В оба клиента [DynamicBaseUrlInterceptor] добавлен первым, что позволяет
+ * динамически менять адрес сервера без пересоздания клиентов.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -68,12 +79,16 @@ object NetworkModule {
     /**
      * Placeholder URL для инициализации Retrofit.
      *
-     * **Важно:** Реальный хост подменяется [DynamicBaseUrlInterceptor] перед каждым запросом.
-     * Retrofit требует валидный URL для инициализации, поэтому используем заглушку.
-     * Этот URL никогда не отправляется на сервер.
+     * Реальный хост подменяется [DynamicBaseUrlInterceptor] перед каждым запросом;
+     * этот URL никогда не отправляется на сервер.
      */
     private const val PLACEHOLDER_BASE_URL = "http://localhost/"
 
+    /**
+     * Предоставляет конфигурацию JSON-сериализации.
+     *
+     * @return [Json], игнорирующий неизвестные ключи и кодирующий значения по умолчанию.
+     */
     @Provides
     @Singleton
     fun provideJson(): Json = Json {
@@ -82,22 +97,24 @@ object NetworkModule {
         encodeDefaults = true
     }
 
+    /**
+     * Предоставляет хранилище кук строго по квалификатору [CookieDataStore].
+     *
+     * @param context Контекст приложения.
+     * @return DataStore файла `auth_cookies`.
+     */
     @Provides
     @Singleton
-    fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> {
-        return context.dataStore
-    }
+    @CookieDataStore
+    fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
+        context.dataStore
 
     /**
      * Базовый OkHttpClient без аутентификации.
      *
-     * Порядок интерсепторов:
-     * 1. [DynamicBaseUrlInterceptor] — подменяет хост/порт на актуальный.
-     * 2. [HeadersInterceptor] — добавляет общие заголовки (Accept с версией API).
-     *
      * @param dynamicBaseUrlInterceptor Интерсептор динамической подмены URL.
-     * @param headersInterceptor Интерсептор для добавления общих заголовков.
-     * @return Настроенный [OkHttpClient] для публичных запросов.
+     * @param headersInterceptor Интерсептор общих заголовков.
+     * @return [OkHttpClient] для публичных запросов.
      */
     @Provides
     @Singleton
@@ -113,19 +130,13 @@ object NetworkModule {
         .build()
 
     /**
-     * OkHttpClient с аутентификацией.
-     *
-     * Порядок интерсепторов критически важен:
-     * 1. [DynamicBaseUrlInterceptor] — подменяет хост/порт на актуальный.
-     * 2. [HeadersInterceptor] — добавляет общие заголовки.
-     * 3. [TokenInterceptor] — перехватывает 401/419 и обновляет токен.
-     * 4. [HttpLoggingInterceptor] — логирование (только в DEBUG).
+     * OkHttpClient с аутентификацией: куки + автообновление токена.
      *
      * @param cookieJar Хранилище кук аутентификации.
      * @param dynamicBaseUrlInterceptor Интерсептор динамической подмены URL.
-     * @param headersInterceptor Интерсептор для добавления общих заголовков.
-     * @param tokenInterceptor Интерсептор для автоматического обновления токена.
-     * @return Настроенный [OkHttpClient] для защищённых запросов.
+     * @param headersInterceptor Интерсептор общих заголовков.
+     * @param tokenInterceptor Интерсептор автоматического обновления токена.
+     * @return [OkHttpClient] для защищённых запросов.
      */
     @Provides
     @Singleton
@@ -156,12 +167,9 @@ object NetworkModule {
     /**
      * Retrofit для публичных API без аутентификации.
      *
-     * [PLACEHOLDER_BASE_URL] используется только для инициализации Retrofit.
-     * Реальный хост подменяется [DynamicBaseUrlInterceptor] перед отправкой запроса.
-     *
      * @param okHttpClient OkHttpClient с настройками для публичных запросов.
-     * @param json Конфигурация JSON для сериализации.
-     * @return Настроенный [Retrofit] для публичных API.
+     * @param json Конфигурация JSON-сериализации.
+     * @return [Retrofit] с базовым стеком.
      */
     @Provides
     @Singleton
@@ -178,12 +186,9 @@ object NetworkModule {
     /**
      * Retrofit для защищённых API с аутентификацией через куки.
      *
-     * [PLACEHOLDER_BASE_URL] используется только для инициализации Retrofit.
-     * Реальный хост подменяется [DynamicBaseUrlInterceptor] перед отправкой запроса.
-     *
      * @param client OkHttpClient с настройками для защищённых запросов.
-     * @param json Конфигурация JSON для сериализации.
-     * @return Настроенный [Retrofit] для защищённых API.
+     * @param json Конфигурация JSON-сериализации.
+     * @return [Retrofit] с защищённым стеком.
      */
     @Provides
     @Singleton
@@ -198,9 +203,9 @@ object NetworkModule {
         .build()
 
     /**
-     * API для операций аутентификации (логин, обновление токена).
+     * API операций аутентификации (логин, обновление токена, выход).
      *
-     * @param retrofit Retrofit с настройками для защищённых запросов.
+     * @param retrofit Retrofit с защищённым стеком.
      * @return Реализация [AuthApi].
      */
     @Provides
@@ -209,9 +214,9 @@ object NetworkModule {
         retrofit.create(AuthApi::class.java)
 
     /**
-     * API для получения данных пользователя.
+     * API получения данных пользователя.
      *
-     * @param retrofit Retrofit с настройками для защищённых запросов.
+     * @param retrofit Retrofit с защищённым стеком.
      * @return Реализация [PersonApi].
      */
     @Provides
@@ -220,9 +225,9 @@ object NetworkModule {
         retrofit.create(PersonApi::class.java)
 
     /**
-     * API для получения точек выгрузки.
+     * API получения точек выгрузки.
      *
-     * @param retrofit Retrofit с настройками для защищённых запросов.
+     * @param retrofit Retrofit с защищённым стеком.
      * @return Реализация [DstPointApi].
      */
     @Provides
@@ -231,9 +236,9 @@ object NetworkModule {
         retrofit.create(DstPointApi::class.java)
 
     /**
-     * API для получения продуктов.
+     * API получения продуктов.
      *
-     * @param retrofit Retrofit с настройками для защищённых запросов.
+     * @param retrofit Retrofit с защищённым стеком.
      * @return Реализация [ProductApi].
      */
     @Provides
@@ -242,9 +247,9 @@ object NetworkModule {
         retrofit.create(ProductApi::class.java)
 
     /**
-     * API для работы с заявками.
+     * API работы с заявками.
      *
-     * @param retrofit Retrofit с настройками для защищённых запросов.
+     * @param retrofit Retrofit с защищённым стеком.
      * @return Реализация [TaskApi].
      */
     @Provides
@@ -253,9 +258,9 @@ object NetworkModule {
         retrofit.create(TaskApi::class.java)
 
     /**
-     * API для получения заявок на отгрузку, находящихся в очереди.
+     * API получения заявок, находящихся в очереди.
      *
-     * @param retrofit Retrofit с настройками для защищённых запросов.
+     * @param retrofit Retrofit с защищённым стеком.
      * @return Реализация [QueueApi].
      */
     @Provides
@@ -264,9 +269,9 @@ object NetworkModule {
         retrofit.create(QueueApi::class.java)
 
     /**
-     * API для получения бетоновозных телег.
+     * API получения бетоновозных телег.
      *
-     * @param retrofit Retrofit с настройками для защищённых запросов.
+     * @param retrofit Retrofit с защищённым стеком.
      * @return Реализация [BucketApi].
      */
     @Provides
@@ -275,9 +280,9 @@ object NetworkModule {
         retrofit.create(BucketApi::class.java)
 
     /**
-     * API для получения архивов системы.
+     * API получения архивов системы.
      *
-     * @param retrofit Retrofit с настройками для защищённых запросов.
+     * @param retrofit Retrofit с защищённым стеком.
      * @return Реализация [ArchiveApi].
      */
     @Provides

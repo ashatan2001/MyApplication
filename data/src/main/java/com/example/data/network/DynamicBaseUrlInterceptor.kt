@@ -1,5 +1,6 @@
 package com.example.data.network
 
+import com.example.data.di.ApplicationScope
 import com.example.domain.repository.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -50,7 +51,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class DynamicBaseUrlInterceptor @Inject constructor(
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    @ApplicationScope private val scope: CoroutineScope
 ) : Interceptor {
 
     private companion object {
@@ -62,9 +64,6 @@ class DynamicBaseUrlInterceptor @Inject constructor(
             "Адрес сервера не задан. Укажите его в настройках подключения."
     }
 
-    /** Scope для фоновой подписки на изменения URL. */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     /**
      * Кэшированный актуальный URL сервера.
      *
@@ -74,6 +73,10 @@ class DynamicBaseUrlInterceptor @Inject constructor(
      */
     @Volatile
     private var cachedBaseUrl: String = ""
+
+    /** Признак ошибки чтения настроек: сообщение отличается от «адрес не задан». */
+    @Volatile
+    private var loadFailed = false
 
     /**
      * Синхронизатор холодного старта. Счётчик = 1, обнуляется после первой
@@ -112,17 +115,19 @@ class DynamicBaseUrlInterceptor @Inject constructor(
      *
      * @param chain Цепочка перехватчиков OkHttp.
      * @return [Response] от сервера.
-     * @throws IOException если адрес сервера не задан или не разбирается как URL.
-     *         Пробрасывается вместо отправки запроса на placeholder-адрес Retrofit.
+     * @throws IOException если настройки не загружены, адрес не задан или некорректен.
+     *         Разные сообщения нужны для диагностики: сбой диска и отсутствие
+     *         настройки — разные причины отказа запроса.
      */
     override fun intercept(chain: Interceptor.Chain): Response {
-        if (loadLatch.count > 0L) {
-            val loaded = loadLatch.await(LOAD_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            if (!loaded) {
-                Timber.w("DynamicBaseUrlInterceptor: таймаут ожидания URL ($LOAD_TIMEOUT_MS мс)")
-            }
+        if (loadLatch.count > 0L &&
+            !loadLatch.await(LOAD_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        ) {
+            throw IOException("Настройки подключения ещё не загружены, повторите запрос")
         }
-
+        if (loadFailed) {
+            throw IOException("Не удалось прочитать настройки подключения")
+        }
         val baseUrl = cachedBaseUrl
         if (baseUrl.isBlank()) {
             Timber.e("DynamicBaseUrlInterceptor: запрос отклонён — адрес сервера не задан")
