@@ -100,6 +100,7 @@ class DynamicBaseUrlInterceptor @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Timber.e(e, "DynamicBaseUrlInterceptor: не удалось прочитать URL сервера")
+                loadFailed = true
             } finally {
                 // Разблокируем запросы даже при ошибке чтения: они будут отклонены
                 // с внятным сообщением, а не зависнут навсегда на защёлке.

@@ -17,6 +17,7 @@ import com.example.domain.util.SmartPoller
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -183,13 +184,13 @@ class BucketViewModel @Inject constructor(
         loadCardJob?.cancel()
         loadCardJob = viewModelScope.launch {
             _loadCardState.value = LoadCardUiState.Loading(loadId)
-            when (val result = getLoadByIdUseCase(loadId)) {
-                is CustomResult.Success -> {
+            val result = getLoadByIdUseCase(loadId)
+            ensureActive()
+            when (result) {
+                is CustomResult.Success ->
                     _loadCardState.value = LoadCardUiState.Success(result.data)
-                }
                 is CustomResult.Error -> {
                     if (result.exception is SessionExpiredDomainException) {
-                        // TokenInterceptor уже увёл на логин — просто скрываем карточку
                         _loadCardState.value = LoadCardUiState.Hidden
                         return@launch
                     }

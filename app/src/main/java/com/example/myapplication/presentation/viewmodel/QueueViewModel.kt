@@ -13,8 +13,9 @@ import com.example.domain.usecase.GetLoadQueueUseCase
 import com.example.domain.usecase.UpdateLoadByIdUseCase
 import com.example.domain.usecase.UpdateQueueNumLoadByIdUseCase
 import com.example.domain.util.CustomResult
+import com.example.domain.util.groupByTerminal
+import com.example.domain.util.toUpdateRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
-import groupByTerminal
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import toUpdateRequest
 import javax.inject.Inject
 
 /**

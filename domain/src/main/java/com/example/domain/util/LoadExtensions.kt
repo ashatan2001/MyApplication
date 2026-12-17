@@ -1,3 +1,5 @@
+package com.example.domain.util
+
 import com.example.domain.model.Load
 import com.example.domain.model.LoadUpdateRequest
 import com.example.domain.model.Terminal
@@ -20,7 +22,7 @@ fun Load.toUpdateRequest(quantity: Float): LoadUpdateRequest? {
         terminal = terminal,
         product = product,
         quantity = quantity,
-        departmentId = department.id
+        departmentId = department.id,
     )
 }
 
@@ -29,5 +31,5 @@ fun Load.toUpdateRequest(quantity: Float): LoadUpdateRequest? {
  * Заявки без указанного терминала игнорируются.
  */
 fun List<Load>.groupByTerminal(): Map<Terminal, List<Load>> =
-    filter { it.terminal != null }.
-    groupBy { it.terminal!! }
+    filter { it.terminal != null }
+        .groupBy { it.terminal!! }
