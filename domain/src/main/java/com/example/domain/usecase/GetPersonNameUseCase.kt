@@ -23,7 +23,8 @@ class GetPersonNameUseCase @Inject constructor(
                 ?: throw IllegalStateException("Имя пользователя не найдено")
 
             CustomResult.Success(userName)
-
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: IllegalStateException) {
             CustomResult.Error(
                 AppException(
@@ -31,8 +32,6 @@ class GetPersonNameUseCase @Inject constructor(
                     cause = e
                 )
             )
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
             CustomResult.Error(
                 AppException(

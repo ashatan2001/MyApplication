@@ -6,6 +6,7 @@ import com.example.domain.model.AuthSuccess
 import com.example.domain.repository.AuthRepository
 import com.example.domain.util.CustomResult
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Use-case для выполнения авторизации пользователя.
@@ -36,7 +37,8 @@ class LoginUseCase @Inject constructor(
             validateCredentials(login, password)
             val result = repository.login(login, password)
             CustomResult.Success(result)
-
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: ValidationException) {
             // Ошибки валидации пробрасываются как ожидаемые ошибки бизнес-логики
             CustomResult.Error(e)
