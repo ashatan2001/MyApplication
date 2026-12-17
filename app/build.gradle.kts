@@ -7,6 +7,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
+    id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -94,8 +96,10 @@ dependencies {
 
     // Timber
     implementation("com.jakewharton.timber:timber:5.0.1")
+
     // Firebase Crashlytics
-    implementation("com.google.firebase:firebase-crashlytics-ktx:19.0.0")
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-crashlytics")
 
     // Network (Retrofit + OkHttp + Serialization)
     implementation("com.squareup.retrofit2:retrofit:2.11.0")

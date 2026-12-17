@@ -11,4 +11,8 @@ plugins {
 
     /** Версия KSP должна строго соответствовать выбранной версии Kotlin */
     id("com.google.devtools.ksp") version "2.2.20-2.0.4" apply false
+
+    /** Firebase Crashlytics*/
+    id("com.google.gms.google-services") version "4.6.0" apply false
+    id("com.google.firebase.crashlytics") version "3.0.2" apply false
 }

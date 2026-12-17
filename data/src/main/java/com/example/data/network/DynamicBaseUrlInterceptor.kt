@@ -1,7 +1,6 @@
 package com.example.data.network
 
 import com.example.data.di.ApplicationScope
-import com.example.data.network.DynamicBaseUrlInterceptor.Companion.LOAD_TIMEOUT_MS
 import com.example.domain.repository.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

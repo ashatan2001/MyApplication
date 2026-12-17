@@ -9,8 +9,6 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.network.HeadersInterceptor
-import com.example.data.repository.SettingsRepositoryImpl.Companion.ALIVE_CODES
-import com.example.data.repository.SettingsRepositoryImpl.Companion.PROBE_PATH
 import com.example.domain.exception.NetworkConnectionException
 import com.example.domain.exception.ServerApiException
 import com.example.domain.repository.SettingsRepository
