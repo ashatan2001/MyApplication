@@ -3,13 +3,13 @@ package com.example.myapplication.presentation.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.domain.event.AuthEventBus
-import com.example.domain.model.Archive
 import com.example.domain.usecase.GetEventArchiveUseCase
 import com.example.domain.usecase.GetHandLoadArchiveUseCase
 import com.example.domain.util.CustomResult
 import com.example.myapplication.presentation.util.ArchiveRow
 import com.example.myapplication.presentation.util.ArchiveScreenState
 import com.example.myapplication.presentation.util.ArchiveType
+import com.example.myapplication.presentation.util.DateTimeFormatters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,26 +19,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import javax.inject.Inject
-
-/**
- * Состояние UI для экрана архивов.
- *
- * Используется [StateFlow] для реактивного обновления UI:
- * - [Loading] — отображается спиннер во время загрузки
- * - [Success] — отображаются данные архива
- * - [Error] — отображается сообщение об ошибке с возможностью retry
- *
- * @property isNetworkError Флаг для показа специфичного UI при ошибках сети
- */
-sealed interface ArchiveUiState<out T> {
-    data object Loading : ArchiveUiState<Nothing>
-    data class Success<T>(
-        val archive: Archive<T>,
-        val isLoadingMore: Boolean = false,
-        val error: String? = null
-    ) : ArchiveUiState<T>
-    data class Error(val message: String, val isNetworkError: Boolean = false) : ArchiveUiState<Nothing>
-}
 
 /**
  * Унифицированный результат загрузки страницы архива.
@@ -73,10 +53,17 @@ class ArchiveViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(ArchiveScreenState())
 
-    /**
-     * Наблюдаемое состояние экрана архива.
-     */
+    /** Наблюдаемое состояние экрана архива. */
     val state: StateFlow<ArchiveScreenState> = _state.asStateFlow()
+
+    /**
+     * Счётчик поколений запросов.
+     *
+     * Инкрементируется при каждом новом запросе; результат с устаревшим поколением
+     * игнорируется полностью (более новый запрос сам управляет флагами загрузки).
+     * Доступ только из viewModelScope (Main), синхронизация не требуется.
+     */
+    private var requestGeneration = 0
 
     init {
         viewModelScope.launch {
@@ -87,12 +74,23 @@ class ArchiveViewModel @Inject constructor(
     }
 
     /**
-     * Обновляет выбранный тип архива и сбрасывает список строк.
+     * Обновляет выбранный тип архива и сбрасывает список строк и пагинацию.
+     *
+     * currentPage/totalPages сбрасываются, чтобы стрелки навигации не использовали
+     * число страниц прежнего типа до следующей загрузки.
      *
      * @param type Новый тип архива.
      */
     fun updateType(type: ArchiveType) {
-        _state.update { it.copy(selectedType = type, rows = emptyList(), error = null) }
+        _state.update {
+            it.copy(
+                selectedType = type,
+                rows = emptyList(),
+                error = null,
+                currentPage = 1,
+                totalPages = 0
+            )
+        }
     }
 
     /**
@@ -119,8 +117,8 @@ class ArchiveViewModel @Inject constructor(
     /**
      * Запускает первичную загрузку архива с первой страницы.
      *
-     * Валидирует заполненность дат и корректность диапазона
-     * (начало ≤ конец) перед выполнением запроса.
+     * Валидирует период до запроса. Снапшот параметров и поколение запроса
+     * передаются в [handleResult], чтобы устаревший ответ не затёр актуальное состояние.
      */
     fun loadArchive() {
         val currentState = _state.value
@@ -129,10 +127,11 @@ class ArchiveViewModel @Inject constructor(
             _state.update { it.copy(error = validationError) }
             return
         }
+        val generation = ++requestGeneration
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null, rows = emptyList()) }
             val result = executeUseCase(currentState, pageNum = 1)
-            handleResult(result)
+            handleResult(result, currentState, generation)
         }
     }
 
@@ -150,26 +149,21 @@ class ArchiveViewModel @Inject constructor(
             currentState.isLoadingPage ||
             currentState.isLoading
         ) return
+        val generation = ++requestGeneration
         viewModelScope.launch {
             _state.update { it.copy(isLoadingPage = true, error = null) }
             val result = executeUseCase(currentState, pageNum = page)
-            handleResult(result)
+            handleResult(result, currentState, generation)
         }
     }
 
-    /**
-     * Переходит на следующую страницу.
-     */
+    /** Переходит на следующую страницу. */
     fun nextPage() = goToPage(_state.value.currentPage + 1)
 
-    /**
-     * Переходит на предыдущую страницу.
-     */
+    /** Переходит на предыдущую страницу. */
     fun previousPage() = goToPage(_state.value.currentPage - 1)
 
-    /**
-     * Очищает сообщение об ошибке.
-     */
+    /** Очищает сообщение об ошибке. */
     fun clearError() = _state.update { it.copy(error = null) }
 
     /**
@@ -202,11 +196,9 @@ class ArchiveViewModel @Inject constructor(
                             pages = res.data.pages
                         )
                     )
-
                     is CustomResult.Error -> res
                 }
             }
-
             ArchiveType.HAND_LOADS -> {
                 when (val res = getHandLoadArchiveUseCase(
                     startDate = state.startDate,
@@ -221,7 +213,6 @@ class ArchiveViewModel @Inject constructor(
                             pages = res.data.pages
                         )
                     )
-
                     is CustomResult.Error -> res
                 }
             }
@@ -229,19 +220,40 @@ class ArchiveViewModel @Inject constructor(
     }
 
     /**
-     * Обрабатывает результат запроса к API.
+     * Обрабатывает результат запроса, игнорируя устаревшие ответы.
      *
-     * При успешном ответе заменяет текущие строки новыми и обновляет
-     * информацию о пагинации. При ошибке сохраняет сообщение для UI.
+     * Два уровня защиты:
+     * 1. Поколение запроса устарело (запущен более новый) — результат не применяется,
+     *    флаги загрузки не трогаются: ими управляет актуальный запрос.
+     * 2. Фильтры сменились без нового запроса — данные относятся к прежним параметрам,
+     *    снимаются только флаги загрузки, строки/пагинация не перезаписываются.
      *
      * @param result Результат выполнения запроса.
+     * @param requestedState Снапшот параметров, с которыми выполнялся запрос.
+     * @param generation Поколение запроса на момент его запуска.
      */
-    private fun handleResult(result: CustomResult<ArchiveRowBatch>) {
+    private fun handleResult(
+        result: CustomResult<ArchiveRowBatch>,
+        requestedState: ArchiveScreenState,
+        generation: Int
+    ) {
+        if (generation != requestGeneration) return
+
+        val actual = _state.value
+        val filtersChanged = actual.selectedType != requestedState.selectedType ||
+                actual.startDate != requestedState.startDate ||
+                actual.endDate != requestedState.endDate ||
+                actual.records != requestedState.records
+        if (filtersChanged) {
+            _state.update { it.copy(isLoading = false, isLoadingPage = false) }
+            return
+        }
+
         when (result) {
             is CustomResult.Success -> {
                 val batch = result.data
-                _state.update { currentState ->
-                    currentState.copy(
+                _state.update { current ->
+                    current.copy(
                         isLoading = false,
                         isLoadingPage = false,
                         rows = batch.rows,
@@ -251,10 +263,9 @@ class ArchiveViewModel @Inject constructor(
                     )
                 }
             }
-
             is CustomResult.Error -> {
-                _state.update { currentState ->
-                    currentState.copy(
+                _state.update { current ->
+                    current.copy(
                         isLoading = false,
                         isLoadingPage = false,
                         error = result.exception.message ?: "Ошибка загрузки данных"
@@ -296,7 +307,7 @@ class ArchiveViewModel @Inject constructor(
      * @return Instant в UTC или null при ошибке парсинга.
      */
     private fun parseToInstant(dateStr: String): java.time.Instant? = runCatching {
-        LocalDateTime.parse(dateStr, com.example.myapplication.presentation.util.DateTimeFormatters.dateTimeFormatter)
+        LocalDateTime.parse(dateStr, DateTimeFormatters.dateTimeFormatter)
             .toInstant(ZoneOffset.UTC)
     }.getOrNull()
 }

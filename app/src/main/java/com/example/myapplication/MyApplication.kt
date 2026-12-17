@@ -1,9 +1,7 @@
 package com.example.myapplication
 
 import android.app.Application
-import android.util.Log
-import com.google.firebase.crashlytics.ktx.crashlytics
-import com.google.firebase.ktx.Firebase
+import com.example.myapplication.presentation.util.CrashReportingTree
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
 
@@ -28,27 +26,6 @@ class MyApplication : Application() {
             Timber.plant(Timber.DebugTree())
         } else {
             Timber.plant(CrashReportingTree())
-        }
-    }
-}
-
-/**
- * Дерево логирования для отправки критических событий в Firebase Crashlytics.
- * Игнорирует низкоуровневые логи для экономии трафика и снижения шума в отчетах.
- */
-class CrashReportingTree : Timber.Tree() {
-    /**
-     * Обрабатывает событие логирования.
-     *
-     * @param priority Приоритет сообщения (VERBOSE, DEBUG, INFO, WARN, ERROR).
-     * @param tag Тег лога (может быть null).
-     * @param message Текстовое сообщение.
-     * @param t Связанное исключение (может быть null).
-     */
-    override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-        Firebase.crashlytics.log(message)
-        if (priority >= Log.WARN && t != null) {
-            Firebase.crashlytics.recordException(t)
         }
     }
 }

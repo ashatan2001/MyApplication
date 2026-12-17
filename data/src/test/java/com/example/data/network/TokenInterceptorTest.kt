@@ -1,5 +1,6 @@
 package com.example.data.network
 
+import com.example.data.util.SessionCleaner
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -19,14 +20,10 @@ import org.junit.jupiter.api.Test
  * Unit-тесты [TokenInterceptor].
  *
  * Проверяют три сценария перехвата ответов 401/419:
- * 1. Успешное обновление токена → повтор исходного запроса, куки не очищаются.
- * 2. Неудачное обновление → очистка кук через [CustomCookieJar.clearAndNotifySessionExpired],
- *    возврат исходного кода ошибки вызывающему коду.
+ * 1. Успешное обновление токена → повтор исходного запроса, сессия не очищается.
+ * 2. Неудачное обновление → полная очистка через [SessionCleaner.expireAsync],
+ *    возврат исходного кода ошибки без повторного бизнес-запроса.
  * 3. Успешный ответ (не 401/419) → интерсептор прозрачен, refresh не выполняется.
- *
- * Тесты используют [MockWebServer] для эмуляции сервера и MockK для моков
- * [CustomCookieJar] и [DynamicBaseUrlInterceptor]. Реальный сетевой стек OkHttp
- * сохраняется, чтобы проверить поведение интерсептора в настоящей цепочке.
  */
 class TokenInterceptorTest {
 
@@ -34,13 +31,13 @@ class TokenInterceptorTest {
     private lateinit var client: OkHttpClient
     private lateinit var mockCookieJar: CustomCookieJar
     private lateinit var mockDynamicInterceptor: DynamicBaseUrlInterceptor
+    private lateinit var mockSessionCleaner: SessionCleaner
 
     /**
      * Поднимает MockWebServer и создаёт OkHttpClient с тестируемым интерсептором.
      *
-     * [DynamicBaseUrlInterceptor] мокан как pass-through, чтобы подмена URL
-     * не влияла на проверку логики refresh-токена. [CustomCookieJar] мокан
-     * как relaxed, чтобы не настраивать каждый метод отдельно.
+     * [DynamicBaseUrlInterceptor] мокан как pass-through, [SessionCleaner] — relaxed,
+     * чтобы проверять только факт вызова expireAsync без реальной очистки.
      */
     @BeforeEach
     fun setup() {
@@ -48,6 +45,7 @@ class TokenInterceptorTest {
         mockWebServer.start()
 
         mockCookieJar = mockk(relaxed = true)
+        mockSessionCleaner = mockk(relaxed = true)
         mockDynamicInterceptor = mockk()
 
         every { mockDynamicInterceptor.intercept(any()) } answers {
@@ -57,7 +55,8 @@ class TokenInterceptorTest {
 
         val interceptor = TokenInterceptor(
             cookieJar = mockCookieJar,
-            dynamicBaseUrlInterceptor = mockDynamicInterceptor
+            dynamicBaseUrlInterceptor = mockDynamicInterceptor,
+            sessionCleaner = mockSessionCleaner
         )
 
         client = OkHttpClient.Builder()
@@ -70,20 +69,15 @@ class TokenInterceptorTest {
     @AfterEach
     fun teardown() {
         mockWebServer.shutdown()
-        clearMocks(mockCookieJar, mockDynamicInterceptor)
+        clearMocks(mockCookieJar, mockDynamicInterceptor, mockSessionCleaner)
     }
 
     /**
-     * При ошибке 419 интерсептор должен:
-     * 1. Выполнить GET /auth/get-token для обновления токена.
-     * 2. Повторить исходный запрос с новыми куками.
-     * 3. Вернуть успешный ответ повторного запроса.
-     * 4. НЕ вызывать очистку кук.
+     * 419 → успешный refresh → повтор запроса; очистка сессии не вызывается.
      */
     @Test
-    @DisplayName("419 → успешный refresh → повтор запроса, куки не очищены")
+    @DisplayName("419 → успешный refresh → повтор запроса, сессия не очищена")
     fun `при ошибке 419 должен обновить токен и повторить запрос`() {
-        // Given: исходный 419 → успешный refresh → успешный повтор
         mockWebServer.enqueue(MockResponse().setResponseCode(419))
         mockWebServer.enqueue(
             MockResponse()
@@ -92,68 +86,52 @@ class TokenInterceptorTest {
         )
         mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody("Success Data"))
 
-        // When
         val request = Request.Builder().url(mockWebServer.url("/api/secure-data")).build()
         val response = client.newCall(request).execute()
 
-        // Then
         assertEquals(200, response.code)
         assertEquals("Success Data", response.body?.string())
         assertEquals(3, mockWebServer.requestCount)
 
-        val request1 = mockWebServer.takeRequest()
-        assertEquals("/api/secure-data", request1.path)
+        assertEquals("/api/secure-data", mockWebServer.takeRequest().path)
+        assertEquals("/auth/get-token", mockWebServer.takeRequest().path)
+        assertEquals("/api/secure-data", mockWebServer.takeRequest().path)
 
-        val request2 = mockWebServer.takeRequest()
-        assertEquals("/auth/get-token", request2.path)
-
-        val request3 = mockWebServer.takeRequest()
-        assertEquals("/api/secure-data", request3.path)
-
-        verify(exactly = 0) { mockCookieJar.clearAndNotifySessionExpired() }
+        verify(exactly = 0) { mockSessionCleaner.expireAsync() }
     }
 
     /**
-     * При неудачном обновлении токена (refresh вернул 401) интерсептор должен:
-     * 1. Вызвать [CustomCookieJar.clearAndNotifySessionExpired] ровно один раз.
-     * 2. Вернуть исходный код ошибки (419) вызывающему коду.
-     * 3. Не выполнять повторный бизнес-запрос.
+     * 419 → неудачный refresh → expireAsync ровно один раз,
+     * исходный код ошибки возвращён, повторного бизнес-запроса нет.
      */
     @Test
-    @DisplayName("419 → неудачный refresh → очистка кук, возврат исходной ошибки")
-    fun `при неудачном обновлении токена должен очистить куки и вернуть исходную ошибку`() {
-        // Given: исходный 419 → refresh тоже 401
+    @DisplayName("419 → неудачный refresh → очистка сессии, возврат исходной ошибки")
+    fun `при неудачном обновлении токена должен очистить сессию и вернуть исходную ошибку`() {
         mockWebServer.enqueue(MockResponse().setResponseCode(419))
         mockWebServer.enqueue(MockResponse().setResponseCode(401))
 
-        // When
         val request = Request.Builder().url(mockWebServer.url("/api/secure-data")).build()
         val response = client.newCall(request).execute()
 
-        // Then
         assertEquals(419, response.code)
         assertEquals(2, mockWebServer.requestCount)
-        verify(exactly = 1) { mockCookieJar.clearAndNotifySessionExpired() }
+        verify(exactly = 1) { mockSessionCleaner.expireAsync() }
     }
 
     /**
-     * При успешном ответе (не 401/419) интерсептор должен быть полностью прозрачен:
-     * ни refresh, ни очистка кук не выполняются.
+     * 200 OK → интерсептор прозрачен: ни refresh, ни очистка сессии.
      */
     @Test
     @DisplayName("200 OK → интерсептор прозрачен, refresh не выполняется")
     fun `при успешном ответе не должен пытаться обновлять токен`() {
-        // Given
         mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody("OK"))
 
-        // When
         val request = Request.Builder().url(mockWebServer.url("/api/data")).build()
         val response = client.newCall(request).execute()
 
-        // Then
         assertEquals(200, response.code)
         assertEquals("OK", response.body?.string())
         assertEquals(1, mockWebServer.requestCount)
-        verify(exactly = 0) { mockCookieJar.clearAndNotifySessionExpired() }
+        verify(exactly = 0) { mockSessionCleaner.expireAsync() }
     }
 }
