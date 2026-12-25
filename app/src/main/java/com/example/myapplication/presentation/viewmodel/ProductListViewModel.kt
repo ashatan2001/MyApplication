@@ -61,6 +61,9 @@ sealed interface ProductListEvent {
  * - [events] — одноразовые сообщения об успехе для Snackbar;
  * - [zoneName] — название точки выгрузки для диалога (вместо сырого ID зоны).
  *
+ * Флаг [isSubmitting] выставляется СИНХРОННО до запуска корутины: защита от
+ * двойной отправки не зависит от диспетчера.
+ *
  * Реагирует на глобальные события аутентификации через [authEventBus]
  * для корректного сброса состояния при выходе.
  *
@@ -196,9 +199,9 @@ class ProductListViewModel @Inject constructor(
      */
     fun submitApplication(zone: Int, product: Product, quantity: Float, pallete: String?) {
         if (_isSubmitting.value) return
+        _isSubmitting.value = true
+        _submitError.value = null
         viewModelScope.launch {
-            _isSubmitting.value = true
-            _submitError.value = null
             try {
                 val taskRequest = TaskRequest(
                     quantity = quantity,

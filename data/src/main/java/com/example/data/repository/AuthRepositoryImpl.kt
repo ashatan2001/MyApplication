@@ -60,6 +60,11 @@ class AuthRepositoryImpl @Inject constructor(
      * Флаг достоверен только при наличии живых кук (access ИЛИ refresh —
      * истёкший access восстанавливается через refresh). При таймауте чтения
      * данные НЕ удаляются: медленный диск — не повод для logout.
+     *
+     * Очистка «флаг без кук» выполняется через [SessionCleaner.clearIfEpoch]
+     * с эпохой, зафиксированной до проверки: если параллельно начался вход
+     * ([cookieJar.beginSession] уже очистил куки, а ответ логина ещё не пришёл),
+     * очистка пропускается и не разрушает выполняющийся вход.
      */
     private suspend fun restoreSession() {
         try {
@@ -73,9 +78,10 @@ class AuthRepositoryImpl @Inject constructor(
                     _authState.value = AuthState.Unauthenticated
                     return@collect
                 }
+                val epochBeforeCheck = cookieJar.currentEpoch
                 if (!cookieJar.hasAliveCookies()) {
                     Timber.w("Флаг авторизации без живых кук — очищаем сессию")
-                    sessionCleaner.clear()
+                    sessionCleaner.clearIfEpoch(epochBeforeCheck)
                     _authState.value = AuthState.Unauthenticated
                     return@collect
                 }
@@ -93,25 +99,29 @@ class AuthRepositoryImpl @Inject constructor(
     /**
      * Выполняет вход и сохраняет сессию целиком, включая идентификатор пользователя.
      *
+     * Обёрнуто в [SessionCleaner.runLogin]: пока вход выполняется, отложенная
+     * очистка истёкшей сессии не стирает создаваемую сессию.
+     *
      * @param username Логин пользователя.
      * @param password Пароль пользователя.
      * @return [AuthSuccess] с ФИО и приветствием сервера.
      * @throws AuthenticationFailedException если сервер не выдал разбираемый access-токен.
      */
-    override suspend fun login(username: String, password: String): AuthSuccess {
-        cookieJar.beginSession()
-        val response = remoteDataSource.login(username, password)
+    override suspend fun login(username: String, password: String): AuthSuccess =
+        sessionCleaner.runLogin {
+            cookieJar.beginSession()
+            val response = remoteDataSource.login(username, password)
 
-        val userId = cookieJar.getAccessToken()?.let(jwtParser::getUserIdFromToken)
-        if (userId == null) {
-            sessionCleaner.clear()
-            throw AuthenticationFailedException("Сервер не выдал корректный токен авторизации")
+            val userId = cookieJar.getAccessToken()?.let(jwtParser::getUserIdFromToken)
+            if (userId == null) {
+                sessionCleaner.clear()
+                throw AuthenticationFailedException("Сервер не выдал корректный токен авторизации")
+            }
+
+            sessionCleaner.activate(userId = userId, userName = response.fullName)
+            _authState.value = AuthState.Authenticated
+            AuthSuccess(fullName = response.fullName, message = response.message)
         }
-
-        sessionCleaner.activate(userId = userId, userName = response.fullName)
-        _authState.value = AuthState.Authenticated
-        return AuthSuccess(fullName = response.fullName, message = response.message)
-    }
 
     /**
      * Обновляет токены доступа.

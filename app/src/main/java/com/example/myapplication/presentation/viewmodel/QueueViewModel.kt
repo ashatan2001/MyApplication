@@ -65,6 +65,10 @@ sealed interface QueueEvent {
  * ошибка — сообщение без изменения списка. Реагирует на глобальные события
  * аутентификации через [authEventBus] для сброса состояния при выходе.
  *
+ * Флаг [isProcessing] выставляется СИНХРОННО до запуска корутины: защита от
+ * двойной отправки не зависит от диспетчера (на любом диспетчере второй вызов
+ * видит флаг и игнорируется).
+ *
  * @param getLoadQueueUseCase UseCase получения очереди заявок.
  * @param updateLoadByIdUseCase UseCase изменения заявки (количество продукции).
  * @param updateQueueNumLoadByIdUseCase UseCase перемещения заявки в очереди.
@@ -164,8 +168,8 @@ class QueueViewModel @Inject constructor(
             return
         }
 
+        _isProcessing.value = true
         viewModelScope.launch {
-            _isProcessing.value = true
             try {
                 when (val result = updateLoadByIdUseCase(load.id, request)) {
                     is CustomResult.Success -> {
@@ -204,8 +208,8 @@ class QueueViewModel @Inject constructor(
      */
     fun moveLoad(load: Load, newNumber: Int) {
         if (_isProcessing.value || newNumber < 1) return
+        _isProcessing.value = true
         viewModelScope.launch {
-            _isProcessing.value = true
             try {
                 when (val result = updateQueueNumLoadByIdUseCase(load.id, newNumber.toString())) {
                     is CustomResult.Success -> {
@@ -245,8 +249,8 @@ class QueueViewModel @Inject constructor(
      */
     fun deleteLoad(load: Load) {
         if (_isProcessing.value) return
+        _isProcessing.value = true
         viewModelScope.launch {
-            _isProcessing.value = true
             try {
                 when (val result = deleteLoadByIdUseCase(load.id)) {
                     is CustomResult.Success -> {

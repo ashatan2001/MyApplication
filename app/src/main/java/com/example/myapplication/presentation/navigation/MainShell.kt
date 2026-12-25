@@ -324,9 +324,10 @@ private fun MainTopBar(
             }
         },
         actions = {
-            IconButton(onClick = onSettingClick) {
-                Icon(Icons.Default.Settings, contentDescription = "Настройки")
-            }
+            if (currentRoute != Routers.Settings.route)
+                IconButton(onClick = onSettingClick) {
+                    Icon(Icons.Default.Settings, contentDescription = "Настройки")
+                }
 
             if (isAuthenticated) {
                 Box {

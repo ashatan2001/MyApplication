@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.network.HeadersInterceptor
+import com.example.data.repository.SettingsRepositoryImpl.Companion.ALIVE_CODES
+import com.example.data.repository.SettingsRepositoryImpl.Companion.PROBE_PATH
 import com.example.domain.exception.NetworkConnectionException
 import com.example.domain.exception.ServerApiException
 import com.example.domain.repository.SettingsRepository
@@ -17,10 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import timber.log.Timber
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -28,6 +30,8 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * DataStore настроек; повреждённый файл пересоздаётся пустыми настройками.
@@ -136,6 +140,10 @@ class SettingsRepositoryImpl @Inject constructor(
      * коды из [ALIVE_CODES]: они подтверждают, что сервер жив и маршрут существует.
      * 404 на этом пути означает неверный базовый адрес (например, забыт префикс).
      *
+     * Запрос выполняется асинхронно через `enqueue` и подвешен на
+     * [suspendCancellableCoroutine]: отмена корутины (уход с экрана) отменяет
+     * OkHttp-вызов, освобождая соединение и поток, а не дожидаясь таймаута.
+     *
      * @param url Адрес сервера, введённый пользователем (схема необязательна).
      * @throws NetworkConnectionException при сетевой ошибке или некорректном адресе.
      * @throws ServerApiException если сервер ответил неожиданным кодом.
@@ -146,15 +154,32 @@ class SettingsRepositoryImpl @Inject constructor(
 
         val probeUrl = baseUrl.newBuilder().addPathSegments(PROBE_PATH).build()
         val request = Request.Builder().url(probeUrl).get().build()
+        val call = probeClient.newCall(request)
 
         try {
-            probeClient.newCall(request).execute().use { response ->
-                Timber.d("Проверка сервера $probeUrl → HTTP ${response.code}")
-                if (response.code !in ALIVE_CODES) {
-                    throw ServerApiException(
-                        "Сервер ответил HTTP ${response.code}. Проверьте адрес и версию API"
-                    )
-                }
+            val code = suspendCancellableCoroutine { continuation ->
+                continuation.invokeOnCancellation { call.cancel() }
+                call.enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(e)
+                        }
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        response.use {
+                            if (continuation.isActive) {
+                                continuation.resume(it.code)
+                            }
+                        }
+                    }
+                })
+            }
+            Timber.d("Проверка сервера $probeUrl → HTTP $code")
+            if (code !in ALIVE_CODES) {
+                throw ServerApiException(
+                    "Сервер ответил HTTP $code. Проверьте адрес и версию API"
+                )
             }
         } catch (e: SocketTimeoutException) {
             throw NetworkConnectionException("Превышено время ожидания ответа от сервера", e)

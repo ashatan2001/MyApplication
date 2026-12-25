@@ -1,5 +1,7 @@
 package com.example.data.network
 
+import com.example.data.network.TokenInterceptor.Companion.REFRESH_TOKEN_PATH
+import com.example.data.network.TokenInterceptor.Companion.SIGN_IN_PATH
 import com.example.data.util.SessionCleaner
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -8,6 +10,7 @@ import okhttp3.Response
 import timber.log.Timber
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,9 +26,20 @@ import javax.inject.Singleton
  * дал бы риск дедлока на диспетчерах, поэтому здесь собственный лёгкий клиент.
  * Путь эндпоинта вынесен в [REFRESH_TOKEN_PATH] как единственный источник истины.
  *
+ * ## Конкурентность
+ * Под блокировкой [lock] выполняется ТОЛЬКО обновление токена; повторный
+ * `chain.proceed` вынесен наружу, чтобы не сериализовать сетевой I/O всех
+ * параллельных запросов на время retry.
+ *
  * ## Защита от лишних обновлений
- * - **Double-check**: токен, с которым ушёл запрос, сравнивается с текущим внутри
- *   [lock]. Если другой поток уже обновил токен, выполняется только повтор запроса.
+ * - **Поколения токена**: [refreshGeneration] инкрементируется при каждом успешном
+ *   refresh. Запрос запоминает поколение до отправки; если к моменту 401 оно
+ *   изменилось, другой поток уже обновил токен — выполняется только повтор запроса.
+ *   В отличие от сравнения строк токена это работает и когда access-куки нет/истекла.
+ * - **Эпоха сессии**: смена эпохи кук (новый вход) также трактуется как повод
+ *   просто повторить запрос с актуальными куками.
+ * - **Мемоизация отказа**: окончательный отказ сервера запоминается в разрезе
+ *   (эпоха, поколение); параллельные потоки не делают повторных бесполезных refresh.
  * - **Один повтор**: повторный 401/419 после успешного refresh завершает сессию,
  *   а не запускает новый цикл.
  * - **Сетевые ошибки**: при [IOException] сессия не очищается — недоступность сети
@@ -33,10 +47,6 @@ import javax.inject.Singleton
  * - **auth/sign-in**: 401 здесь означает неверные учётные данные, а не истёкшую
  *   сессию; refresh не запускается и событие «Сессия истекла» не отправляется.
  *
- * @param cookieJar Хранилище кук аутентификации.
- * @param dynamicBaseUrlInterceptor Интерсептор подмены URL, добавляемый в [refreshClient].
- */
-/**
  * @param cookieJar Хранилище кук аутентификации.
  * @param dynamicBaseUrlInterceptor Подмена URL для клиента обновления токена.
  * @param sessionCleaner Полная очистка сессии при отказе сервера.
@@ -75,8 +85,48 @@ class TokenInterceptor @Inject constructor(
         )
     }
 
+    /**
+     * Результат обработки 401/419 под блокировкой.
+     *
+     * Определяет действие вне блокировки: повтор запроса, возврат исходного
+     * ответа или проброс сетевой ошибки.
+     */
+    private enum class RefreshOutcome {
+        /** Токен обновлён этим потоком. */
+        REFRESHED,
+
+        /** Токен уже обновлён другим потоком — нужен только повтор запроса. */
+        ALREADY_REFRESHED,
+
+        /** Сессия сменилась (новый вход) — повторяем запрос с актуальными куками. */
+        SESSION_CHANGED,
+
+        /** Сервер окончательно отказал — сессия мертва. */
+        REJECTED,
+
+        /** Сетевая ошибка при обновлении — сессию не трогаем. */
+        NETWORK_ERROR
+    }
+
     /** Блокировка, сериализующая попытки обновления токена между потоками OkHttp. */
     private val lock = Any()
+
+    /**
+     * Счётчик успешных обновлений токена.
+     *
+     * Читается до отправки запроса (без блокировки, через [AtomicLong]) и
+     * инкрементируется под [lock] при успешном refresh. Несовпадение поколений
+     * означает, что токен уже обновлён другим потоком.
+     */
+    private val refreshGeneration = AtomicLong(0L)
+
+    /** Эпоха кук, при которой зафиксирован окончательный отказ refresh (под [lock]). */
+    @Volatile
+    private var rejectedAtEpoch: Long = -1L
+
+    /** Поколение токена, при котором зафиксирован окончательный отказ refresh (под [lock]). */
+    @Volatile
+    private var rejectedAtGeneration: Long = -1L
 
     /**
      * Отдельный клиент для запроса обновления токена.
@@ -95,16 +145,22 @@ class TokenInterceptor @Inject constructor(
             .build()
     }
 
-     /**
-     * Перехватчик HTTP-запросов для автоматического обновления токена аутентификации.
+    /**
+     * Перехватывает ответ и при 401/419 обновляет токен.
      *
-     * При сетевой ошибке refresh возвращает исходный ответ 401/419 **через IOException**,
-     * а не через обычный `Response`. Это позволяет `SafeApiCall` корректно мапить
-     * такую ситуацию в [NetworkException] без преждевременного выхода из сессии.
+     * Под [lock] выполняется только refresh и принятие решения; сетевой повтор
+     * запроса происходит вне блокировки. При сетевой ошибке refresh исходный
+     * ответ возвращается через [IOException], чтобы `SafeApiCall` смапил его
+     * в сетевую ошибку без преждевременного выхода из сессии.
+     *
+     * @param chain Цепочка перехватчиков OkHttp.
+     * @return Ответ сервера (возможно, после однократного повтора с новыми куками).
+     * @throws IOException при сетевой ошибке обновления токена.
      */
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val tokenBeforeRequest = cookieJar.getAccessToken()
+        val epochBeforeRequest = cookieJar.currentEpoch
+        val generationBeforeRequest = refreshGeneration.get()
         var response = chain.proceed(request)
 
         if (response.code !in UNAUTHORIZED_CODES) return response
@@ -113,37 +169,51 @@ class TokenInterceptor @Inject constructor(
             return response
         }
 
-        synchronized(lock) {
-            val currentToken = cookieJar.getAccessToken()
-            if (currentToken != null && currentToken != tokenBeforeRequest) {
+        val outcome = synchronized(lock) {
+            val currentGeneration = refreshGeneration.get()
+            when {
+                currentGeneration != generationBeforeRequest -> RefreshOutcome.ALREADY_REFRESHED
+                cookieJar.currentEpoch != epochBeforeRequest -> RefreshOutcome.SESSION_CHANGED
+                rejectedAtEpoch == cookieJar.currentEpoch &&
+                        rejectedAtGeneration == currentGeneration -> RefreshOutcome.REJECTED
+                else -> when (refreshToken(request)) {
+                    true -> {
+                        refreshGeneration.incrementAndGet()
+                        RefreshOutcome.REFRESHED
+                    }
+                    false -> {
+                        rejectedAtEpoch = cookieJar.currentEpoch
+                        rejectedAtGeneration = currentGeneration
+                        RefreshOutcome.REJECTED
+                    }
+                    null -> RefreshOutcome.NETWORK_ERROR
+                }
+            }
+        }
+
+        when (outcome) {
+            RefreshOutcome.REFRESHED,
+            RefreshOutcome.ALREADY_REFRESHED,
+            RefreshOutcome.SESSION_CHANGED -> {
                 response.close()
-                return chain.proceed(request)
+                response = chain.proceed(request)
+                if (response.code in UNAUTHORIZED_CODES) {
+                    sessionCleaner.expireAsync(epochBeforeRequest)
+                }
             }
 
-            // Возвращаем результат refresh как Triple
-            // true — обновлён; false — сервер отказал; null — сетевая ошибка.
-            when (val refreshResult = refreshToken(request)) {
-                true -> {
-                    response.close()
-                    response = chain.proceed(request)
-                    if (response.code in UNAUTHORIZED_CODES) {
-                        sessionCleaner.expireAsync()
-                    }
-                }
+            RefreshOutcome.REJECTED -> {
+                // Сессия мертва: повтор гарантированно вернёт 401 и лишь тратит запрос.
+                // Возвращаем исходный ответ как есть (не закрываем) — safeApiCall смапит 401/419.
+                sessionCleaner.expireAsync(epochBeforeRequest)
+            }
 
-                false -> {
-                    // Сессия мертва: повтор гарантированно вернёт 401 и лишь тратит запрос.
-                    // Возвращаем исходный ответ как есть (не закрываем) — safeApiCall смапит 401/419.
-                    sessionCleaner.expireAsync()
-                }
-
-                null -> {
-                    response.close()
-                    throw IOException(
-                        "Не удалось обновить токен: сеть недоступна. " +
-                                "Исходный код ответа: ${response.code}"
-                    )
-                }
+            RefreshOutcome.NETWORK_ERROR -> {
+                val originalCode = response.code
+                response.close()
+                throw IOException(
+                    "Не удалось обновить токен: сеть недоступна. Исходный код ответа: $originalCode"
+                )
             }
         }
 
@@ -177,20 +247,23 @@ class TokenInterceptor @Inject constructor(
     /**
      * Проверяет, является ли запрос вызовом эндпоинта обновления токена.
      *
+     * Сравнение с ведущим слэшем исключает ложные срабатывания на путях
+     * вида `/fooauth/get-token`.
+     *
      * @param request Проверяемый запрос.
-     * @return true, если путь заканчивается на [REFRESH_TOKEN_PATH].
+     * @return true, если путь заканчивается на [REFRESH_TOKEN_PATH] как сегмент.
      */
     private fun isRefreshRequest(request: Request): Boolean =
-        request.url.encodedPath.endsWith(REFRESH_TOKEN_PATH)
+        request.url.encodedPath.endsWith("/$REFRESH_TOKEN_PATH")
 
     /**
      * Проверяет, является ли запрос отправкой формы входа.
      *
      * @param request Проверяемый запрос.
-     * @return true, если путь заканчивается на [SIGN_IN_PATH].
+     * @return true, если путь заканчивается на [SIGN_IN_PATH] как сегмент.
      */
     private fun isSignInRequest(request: Request): Boolean =
-        request.url.encodedPath.endsWith(SIGN_IN_PATH)
+        request.url.encodedPath.endsWith("/$SIGN_IN_PATH")
 
     /**
      * Строит GET-запрос на [REFRESH_TOKEN_PATH] того же хоста.

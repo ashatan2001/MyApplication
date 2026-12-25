@@ -40,7 +40,11 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
+
+        optIn.add("kotlinx.serialization.InternalSerializationApi")
+
         freeCompilerArgs.add("-Xannotation-default-target=param-property")
+
     }
 }
 
