@@ -9,6 +9,7 @@ import com.example.domain.usecase.ResetServerUrlUseCase
 import com.example.domain.usecase.SaveServerUrlUseCase
 import com.example.domain.usecase.TestConnectionUseCase
 import com.example.domain.util.CustomResult
+import com.example.myapplication.presentation.util.UrlValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
@@ -25,6 +26,10 @@ import kotlin.coroutines.cancellation.CancellationException
  * - [operationState] — состояние операций (сохранение, сброс, проверка подключения)
  * - [connectionStatus] — статус подключения к серверу (для UI-индикатора)
  * - [events] — одноразовые события навигации
+ *
+ * Ввод валидируется через [UrlValidator] ДО сохранения и ДО сетевой проверки:
+ * некорректный адрес не попадает ни в DataStore, ни в сеть. HTTP допускается
+ * (сервер не поддерживает HTTPS), но UI показывает предупреждение о cleartext.
  *
  * @param observeServerUrlUseCase UseCase для наблюдения за URL.
  * @param saveServerUrlUseCase UseCase для сохранения URL.
@@ -69,14 +74,22 @@ class SettingsViewModel @Inject constructor(
     val events = _events.receiveAsFlow()
 
     /**
-     * Сохраняет новый URL сервера.
+     * Сохраняет новый URL сервера после валидации.
      *
-     * При успехе отправляет событие [SettingsEvent.NavigateToAuth] для перехода
-     * на экран авторизации. При ошибке устанавливает [OperationState.Error].
+     * Некорректный адрес отклоняется сразу ([OperationState.Error]), без записи
+     * в DataStore. При успехе отправляет [SettingsEvent.NavigateToAuth].
+     * Нормализацию при записи выполняет репозиторий — единый источник истины.
      *
-     * @param url Новый адрес сервера.
+     * @param url Новый адрес сервера (схема необязательна).
      */
     fun saveUrl(url: String) {
+        when (val validation = UrlValidator.validate(url)) {
+            is UrlValidator.ValidationResult.Invalid -> {
+                _operationState.value = OperationState.Error(validation.message)
+                return
+            }
+            is UrlValidator.ValidationResult.Valid -> Unit
+        }
         viewModelScope.launch {
             _operationState.value = OperationState.Saving
             try {
@@ -124,12 +137,21 @@ class SettingsViewModel @Inject constructor(
     /**
      * Тестирует подключение к указанному URL через [TestConnectionUseCase].
      *
-     * Устанавливает [OperationState.Testing] на время проверки, чтобы заблокировать
-     * другие кнопки. Обновляет [connectionStatus] для отображения результата.
+     * Некорректный адрес отклоняется до сетевого вызова: статус сразу
+     * [ServerConnectionStatus.Disconnected] с причиной валидации.
+     * Иначе устанавливает [OperationState.Testing] на время проверки,
+     * блокируя другие кнопки, и обновляет [connectionStatus] результатом.
      *
-     * @param url URL для проверки.
+     * @param url URL для проверки (схема необязательна).
      */
     fun testConnection(url: String) {
+        when (val validation = UrlValidator.validate(url)) {
+            is UrlValidator.ValidationResult.Invalid -> {
+                _connectionStatus.value = ServerConnectionStatus.Disconnected(validation.message)
+                return
+            }
+            is UrlValidator.ValidationResult.Valid -> Unit
+        }
         viewModelScope.launch {
             Timber.d("Начало проверки подключения к: $url")
             _operationState.value = OperationState.Testing
@@ -179,7 +201,7 @@ sealed class OperationState {
     /** Выполняется проверка подключения к серверу. */
     data object Testing : OperationState()
 
-    /** Операция завершилась с ошибкой. */
+    /** Операция завершилась с ошибкой (включая отказ валидации ввода). */
     data class Error(val message: String) : OperationState()
 }
 
@@ -198,7 +220,7 @@ sealed class ServerConnectionStatus {
     /** Сервер доступен. Отображается зелёная галочка. */
     data object Connected : ServerConnectionStatus()
 
-    /** Сервер недоступен. Отображается красная ошибка. */
+    /** Сервер недоступен либо адрес не прошёл валидацию. Отображается красная ошибка. */
     data class Disconnected(val error: String) : ServerConnectionStatus()
 }
 

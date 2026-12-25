@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -14,6 +15,7 @@ import com.example.myapplication.presentation.icon.AppIcons
 import com.example.myapplication.presentation.util.ComponentSize
 import com.example.myapplication.presentation.util.IconSize
 import com.example.myapplication.presentation.util.Spacing
+import com.example.myapplication.presentation.util.UrlValidator
 import com.example.myapplication.presentation.viewmodel.OperationState
 import com.example.myapplication.presentation.viewmodel.ServerConnectionStatus
 import com.example.myapplication.presentation.viewmodel.SettingsEvent
@@ -25,6 +27,11 @@ import com.example.myapplication.presentation.viewmodel.SettingsViewModel
  * Позволяет изменить URL API-сервера, протестировать подключение или сбросить
  * настройки к значению по умолчанию. Изменения применяются немедленно для всех
  * новых запросов благодаря DynamicBaseUrlInterceptor.
+ *
+ * Безопасность: когда итоговый адрес использует HTTP (сервер не поддерживает
+ * HTTPS), показывается [HttpWarningBanner] — явное информирование о передаче
+ * данных открытым текстом. Валидация ввода выполняется во ViewModel до
+ * сохранения/проверки; ошибки отображаются существующими блоками состояния.
  *
  * Экран поддерживает два режима отображения, чтобы избежать «двойной верхней панели»:
  * - **автономный** ([showTopBar] = true): переход из корневого графа (Splash / экран
@@ -55,6 +62,15 @@ fun SettingsScreen(
     /** Локальное состояние текстового поля ввода URL. */
     var urlInput by remember { mutableStateOf("") }
 
+    /**
+     * Флаг ручного скрытия HTTP-предупреждения.
+     * Переживает поворот экрана и смерть процесса (rememberSaveable).
+     */
+    var httpWarningDismissed by rememberSaveable { mutableStateOf(false) }
+
+    /** Итоговый адрес использует HTTP — требуется предупреждение о cleartext. */
+    val showHttpWarning = remember(urlInput) { UrlValidator.isCleartext(urlInput) }
+
     /** Флаг, сохранён ли уже URL (для показа кнопки «Назад» и изменения текста кнопки). */
     val hasSavedUrl = currentUrl.isNotBlank()
 
@@ -68,6 +84,14 @@ fun SettingsScreen(
     // Синхронизируем локальное поле ввода с состоянием из DataStore
     LaunchedEffect(currentUrl) {
         urlInput = currentUrl
+    }
+
+    // Ушли с HTTP (ввели https:// или очистили поле) — взводим баннер заново:
+    // при возврате к HTTP предупреждение снова появится, даже если его скрывали.
+    LaunchedEffect(showHttpWarning) {
+        if (!showHttpWarning) {
+            httpWarningDismissed = false
+        }
     }
 
     // Обработка событий навигации
@@ -175,7 +199,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Отображение ошибок сохранения/сброса
+            // Отображение ошибок сохранения/сброса (включая отказ валидации ввода)
             if (operationState is OperationState.Error) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

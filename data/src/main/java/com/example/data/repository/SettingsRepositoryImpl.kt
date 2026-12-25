@@ -43,14 +43,11 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
  * Хранит пользовательский URL сервера и умеет проверять его доступность
  * реальным запросом к существующему эндпоинту API.
  *
- * @param context Контекст приложения для доступа к DataStore.
- * @param headersInterceptor Добавляет заголовок Accept с версией API.
- */
-/**
- * Реализация репозитория настроек.
- *
  * `@Singleton` обязателен: без него Hilt создавал новый экземпляр на каждую
  * точку инъекции вместе с отдельным `probeClient` и пулом соединений.
+ *
+ * @param context Контекст приложения для доступа к DataStore.
+ * @param headersInterceptor Добавляет заголовок Accept с версией API.
  */
 @Singleton
 class SettingsRepositoryImpl @Inject constructor(
@@ -107,12 +104,23 @@ class SettingsRepositoryImpl @Inject constructor(
         .map { it[serverUrlKey].orEmpty() }
 
     /**
-     * Сохраняет новый URL сервера, добавляя завершающий слэш при необходимости.
+     * Сохраняет новый URL сервера после нормализации и проверки парсинга.
+     *
+     * Последний рубеж валидации (первый — UrlValidator во ViewModel): адрес,
+     * который не разбирается OkHttp или содержит учётные данные, не попадает
+     * в DataStore и не уходит в DynamicBaseUrlInterceptor.
      *
      * @param url Новый адрес сервера.
+     * @throws IllegalArgumentException если адрес не парсится как http/https URL
+     *         или содержит логин/пароль вида user:pass@host.
      */
     override suspend fun saveServerUrl(url: String) {
         val normalizedUrl = normalizeUrl(url)
+        val parsed = normalizedUrl.toHttpUrlOrNull()
+            ?: throw IllegalArgumentException("Некорректный адрес сервера: $url")
+        if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) {
+            throw IllegalArgumentException("URL не должен содержать логин/пароль вида user:pass@host")
+        }
         context.settingsDataStore.edit { it[serverUrlKey] = normalizedUrl }
     }
 
@@ -158,15 +166,29 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Нормализует введённый адрес: подставляет схему http:// и завершающий слэш.
+     * Нормализует введённый адрес: подставляет схему и завершающий слэш.
+     *
+     * ВНИМАНИЕ: схема по умолчанию — http://, это НАМЕРЕННОЕ решение:
+     * целевой сервер не поддерживает HTTPS. Риск открытой передачи данных
+     * компенсируется UI-предупреждением (HttpWarningBanner) и сетевой средой
+     * (доверенная LAN/VPN). Поведение синхронизировано с UrlValidator.normalize
+     * в presentation-слое; при появлении TLS на сервере менять ОБА места.
+     *
+     * Распознавание схемы регистронезависимо: "HTTP://host" не превращается
+     * в "http://HTTP://host".
      *
      * @param raw Строка, введённая пользователем.
-     * @return Нормализованный адрес.
+     * @return Нормализованный адрес с гарантированной схемой и завершающим слэшем.
      */
     private fun normalizeUrl(raw: String): String {
         val trimmed = raw.trim()
-        val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://"))
-            trimmed else "http://$trimmed"
+        val withScheme = if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            trimmed
+        } else {
+            "http://$trimmed"
+        }
         return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
     }
 }
